@@ -197,8 +197,7 @@ async function admin() {
     if (!product) return;
     for (const key of ["name", "game", "description"]) editor.elements[key].value = product[key];
     editor.elements.usd.value = product.usd === null ? "" : (product.usd / 100).toFixed(2);
-    const fixedBs = "vesOverride" in product ? product.vesOverride : product.ves;
-    editor.elements.ves.value = fixedBs == null ? "" : (fixedBs / 100).toFixed(2);
+    editor.elements.ves.value = product.vesOverride == null ? "" : (product.vesOverride / 100).toFixed(2);
     editor.elements.active.checked = Boolean(product.active);
     editor.scrollIntoView({ block: "nearest" });
     editor.elements.name.focus({ preventScroll: true });
@@ -224,7 +223,7 @@ async function admin() {
       editor.elements.game.append(...data.games.map((game) => new Option(game, game)));
       settings.elements.whatsapp.value = data.whatsapp;
     }
-    if (rateForm && data.rate !== undefined) rateForm.elements.rate.value = (data.rate / 100).toFixed(2);
+    if (data.rate !== undefined) rateForm.elements.rate.value = (data.rate / 100).toFixed(2);
     find("product-count").textContent = data.products.length;
     const rows = data.products.map((product) => {
       const row = element("article", "", "admin-row");
@@ -295,13 +294,11 @@ async function admin() {
     status("editor-status", "Producto guardado.");
   });
 
-  if (rateForm) {
-    submit(rateForm, "rate-status", async () => {
-      await api("/api/admin/rate", "POST", { rate: rateForm.elements.rate.value.trim() });
-      await refresh();
-      status("rate-status", "Tasa guardada. Precios automáticos actualizados.");
-    });
-  }
+  submit(rateForm, "rate-status", async () => {
+    await api("/api/admin/rate", "POST", { rate: rateForm.elements.rate.value.trim() });
+    await refresh();
+    status("rate-status", "Tasa guardada. Precios automáticos actualizados.");
+  });
 
   submit(settings, "settings-status", async () => {
     const whatsapp = settings.elements.whatsapp.value.trim();
