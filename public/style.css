@@ -201,3 +201,14 @@ body[data-page="store"]::before{
 
 .binance-payment{border-color:#f0b90b66;background:#242010}
 .binance-payment legend{color:#f7cf4e}
+
+#order .order-fields{grid-template-columns:minmax(0,1fr)}
+.method-picker{margin:0;padding:0;border:0;min-width:0}
+.method-picker legend{padding:0;margin:0 0 6px;font-size:.88rem;font-weight:750;color:#dddde2}
+.payment-methods{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,135px),1fr));gap:8px}
+.method-choice{display:flex;align-items:center;gap:8px;padding:8px 10px;min-width:0;border:1px solid #41414a;border-radius:9px;background:#151518;cursor:pointer}
+.method-choice:has(input:checked){border-color:var(--lime);background:#dcff3d12}
+.method-choice input{width:auto;flex:none;margin:0;accent-color:var(--lime)}
+.method-choice span{display:grid;min-width:0}
+.method-choice strong{font-size:.82rem}
+.method-choice small{font-size:.75rem}
