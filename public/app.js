@@ -32,6 +32,32 @@ function photoURL(product) {
   return "/media/" + product.id + "?v=" + product.revision;
 }
 
+async function consultarFreeFire(uid) {
+  const endpoint = new URL("https://verificar-freefire.recargassnk.workers.dev/");
+  endpoint.searchParams.set("uid", uid);
+  let response;
+  let result;
+  try {
+    response = await fetch(endpoint, {
+      credentials: "omit",
+      signal: AbortSignal.timeout(19000),
+    });
+    result = await response.json();
+  } catch {
+    throw new Error("El verificador no está disponible ahora. Puedes confirmar el ID por WhatsApp.");
+  }
+
+  if (!response.ok) {
+    throw new Error(result?.error || "No se pudo verificar el ID.");
+  }
+  if (result?.pendiente === true) return result;
+  if (result?.success !== true || result.status !== "valid" || result.uid !== uid ||
+      typeof result.nickname !== "string" || !result.nickname.trim()) {
+    throw new Error("No se pudo confirmar el nombre del jugador.");
+  }
+  return { id: uid, nombre: result.nickname, region: result.region };
+}
+
 async function api(path, method = "GET", body) {
   const response = await fetch(path, {
     method,
@@ -125,7 +151,7 @@ async function store() {
       let result;
       const deadline = Date.now() + 40000;
       do {
-        result = await api("/api/free-fire/verificar-id", "POST", { uid });
+        result = await consultarFreeFire(uid);
         if (current !== lookupRevision || playerField.value.trim() !== uid) return;
         if (!result.pendiente) break;
         const delay = result.reintentarEn * 1000;
