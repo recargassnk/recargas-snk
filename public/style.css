@@ -162,34 +162,37 @@ body[data-page="store"]::before{
 .store-image-preview{display:block;width:min(100%,400px);height:152px;object-fit:contain;object-position:center;background:#101012;border:1px solid var(--line);border-radius:10px}
 @media(max-width:760px){.store-image-fields{grid-template-columns:1fr}.store-image-fields .button{margin-top:0}}
 
-#order-dialog{padding:0;width:min(560px,calc(100% - 24px));max-height:calc(100dvh - 28px);overflow:auto}
+#order-dialog{padding:0;width:min(600px,calc(100% - 22px));max-height:calc(100dvh - 22px);overflow:auto;overscroll-behavior:contain}
 #order{gap:0}
-.order-header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 20px;background:linear-gradient(100deg,#dcff3d,#a4e735);color:#151804}
+.order-header{position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 18px;background:linear-gradient(100deg,#dcff3d,#a4e735);color:#151804}
 .order-header h2{font-size:1.35rem}
 .order-close{display:grid;place-items:center;padding:0;width:34px;height:34px;flex:none;border-radius:9px;border:1px solid #14170455;background:#14170416;color:#151804;font-size:1.5rem;line-height:1}
 .order-close:focus-visible{outline-color:#141704}
-.order-content{padding:16px 20px 19px;display:grid;gap:12px}
+.order-content{padding:12px 18px;display:grid;gap:10px}
 #order-product{color:var(--muted);font-size:.9rem}
 .order-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:10px;align-items:end}
-.mobile-payment{display:grid;gap:10px;margin:0;padding:10px 12px 12px;min-width:0;border:1px solid #dcff3d50;border-radius:12px;background:#dcff3d09}
+.mobile-payment{display:grid;gap:9px;margin:0;padding:10px 12px 12px;min-width:0;border:1px solid #dcff3d52;border-radius:12px;background:#1d2017}
 .mobile-payment legend{padding:0 6px;color:var(--lime);font-weight:850}
-.payment-heading{display:flex;justify-content:space-between;align-items:end;gap:10px}
-.payment-heading strong{font-size:.88rem}
-.payment-heading label{min-width:106px;font-size:.72rem}
-.payment-heading select{padding:5px 8px;font-size:.82rem}
-.payment-data{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.payment-data>div{position:relative;display:grid;gap:1px;padding:6px 8px;border-radius:8px;background:#111113}
-.payment-data span,.payment-feedback{font-size:.75rem;color:var(--muted)}
-.payment-data strong{font-size:.88rem;font-variant-numeric:tabular-nums}
-.payment-copy{justify-self:start;padding:2px 6px;font-size:.68rem;margin-top:4px}
+.payment-heading{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:12px}
+.payment-bank{display:grid;gap:1px}
+.payment-bank span,.payment-data span,.payment-feedback{font-size:.75rem;color:var(--muted)}
+.payment-bank strong{font-size:.94rem}
+.payment-heading label{min-width:113px;font-size:.75rem}
+.payment-heading select{padding:5px 8px;font-size:.84rem}
+.payment-data{display:grid;gap:5px;background:#111113;border-radius:9px;padding:4px 8px}
+.payment-data>div{display:grid;grid-template-columns:minmax(52px,.55fr) minmax(0,1.6fr) auto;align-items:center;gap:6px;padding:6px 0}
+.payment-data>div+div{border-top:1px solid #303034}
+.payment-data strong{font-size:.94rem;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.payment-copy{padding:4px 8px;font-size:.73rem}
 .payment-feedback.error{color:#ffad9e}
-.order-content .order-send{justify-self:stretch}
+.order-actions{position:sticky;bottom:0;z-index:2;background:#171719;border-top:1px solid var(--line);padding:9px 18px 12px}
+.order-send{width:100%}
 @media(max-width:430px){
-  .order-header,.order-content{padding-inline:13px}
+  .order-header,.order-content,.order-actions{padding-inline:12px}
   .order-fields{grid-template-columns:1fr}
 }
-
 .receipt-reader{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding-top:8px;border-top:1px solid var(--line)}
+.receipt-reader h3{grid-column:1/-1;font-size:.87rem}
 .receipt-reader label,.receipt-reader input{font-size:.78rem}
 .receipt-reader input{padding:6px}
 .receipt-reader p{grid-column:1/-1}
