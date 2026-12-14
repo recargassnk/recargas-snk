@@ -1,318 +1,338 @@
-import base64
-import binascii
-import hashlib
-import hmac
-import json
-import os
-import re
-import secrets
-import sqlite3
-import time
-from contextlib import contextmanager
-from decimal import Decimal, InvalidOperation
-from http.cookies import SimpleCookie
-from pathlib import Path
-from socketserver import ThreadingMixIn
-from wsgiref.simple_server import WSGIServer, make_server
+"use strict";
 
-from catalogo_inicial import ROBUX_INTERNA, ROBUX_USUARIO, TASA_BS, productos
+const find = (id) => document.getElementById(id);
+const money = new Intl.NumberFormat("es-VE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const price = (cents, label) => money.format(cents / 100) + " " + label;
+const prices = (product) => [
+  product.usd !== null ? price(product.usd, "USDT") : "",
+  product.ves !== null ? price(product.ves, "Bs") : "",
+].filter(Boolean);
 
-ROOT = Path(__file__).resolve().parent
-DATA = Path(os.environ.get("SNK_DATA", ROOT / "data"))
-PASSWORD = os.environ.get("SNK_ADMIN_PASSWORD", "")
-SECURE = os.environ.get("SNK_SECURE_COOKIE") == "1"
-HOURS = 8
-GAMES = ("Free Fire", ROBUX_USUARIO, ROBUX_INTERNA, "Roblox", "Blood Strike", "PUBG Mobile", "Mobile Legends", "Fortnite", "Cuentas de streaming", "Otro")
+function element(tag, content = "", style = "") {
+  const node = document.createElement(tag);
+  node.textContent = content;
+  node.className = style;
+  return node;
+}
 
+function button(label, style, action) {
+  const node = element("button", label, style);
+  node.type = "button";
+  node.addEventListener("click", action);
+  return node;
+}
 
-@contextmanager
-def database():
-    conn = sqlite3.connect(DATA / "catalogo.sqlite3")
-    conn.row_factory = sqlite3.Row
-    try:
-        with conn:
-            yield conn
-    finally:
-        conn.close()
+function status(id, message = "", error = false) {
+  const node = find(id);
+  node.textContent = message;
+  node.classList.toggle("error", error);
+}
 
+function photoURL(product) {
+  return "/media/" + product.id + "?v=" + product.revision;
+}
 
-def initialize():
-    if len(PASSWORD) < 12:
-        raise SystemExit("Configura SNK_ADMIN_PASSWORD con al menos 12 caracteres.")
-    DATA.mkdir(parents=True, exist_ok=True)
-    with database() as db:
-        db.executescript("""
-          PRAGMA journal_mode=WAL;
-          CREATE TABLE IF NOT EXISTS products (
-            id INTEGER PRIMARY KEY, name TEXT NOT NULL, game TEXT NOT NULL,
-            description TEXT NOT NULL, usd INTEGER, ves INTEGER, active INTEGER NOT NULL,
-            image BLOB, mime TEXT, revision TEXT NOT NULL
-          );
-          CREATE TABLE IF NOT EXISTS settings (id INTEGER PRIMARY KEY, whatsapp TEXT NOT NULL);
-          INSERT OR IGNORE INTO settings VALUES (1, '584127270559');
-          CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, expires INTEGER NOT NULL);
-          CREATE TABLE IF NOT EXISTS exchange_rate (id INTEGER PRIMARY KEY, cents INTEGER NOT NULL);
-          CREATE TABLE IF NOT EXISTS catalog_setup (id INTEGER PRIMARY KEY);
-          CREATE TABLE IF NOT EXISTS login_rate (slot INTEGER PRIMARY KEY, attempts INTEGER NOT NULL);
-        """)
-        setup = db.execute("INSERT OR IGNORE INTO catalog_setup VALUES (1)")
-        if setup.rowcount and db.execute("SELECT COUNT(*) FROM products").fetchone()[0] == 0:
-            db.executemany(
-                """INSERT INTO products (name,game,description,usd,ves,active,revision)
-                   VALUES (?,?,?,?,?,1,?)""",
-                [(*product, secrets.token_hex(8)) for product in reversed(list(productos()))],
-            )
-        rate_setup = db.execute("INSERT OR IGNORE INTO exchange_rate VALUES (1, ?)", (TASA_BS * 100,))
-        if rate_setup.rowcount:
-            # Switch original seed prices to conversion. Preserve customized Bs prices.
-            db.executemany(
-                "UPDATE products SET ves=NULL WHERE name=? AND game=? AND description=? AND usd=? AND ves=?",
-                productos(),
-            )
+async function api(path, method = "GET", body) {
+  const response = await fetch(path, {
+    method,
+    ...(body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+  });
+  const result = await response.json();
+  if (!response.ok) {
+    throw Object.assign(new Error(result.error || "Ocurrió un error."), { status: response.status });
+  }
+  return result;
+}
 
+const sections = [
+  { id: "free-fire", name: "Free Fire", detail: "Diamantes y membresías", icon: "◆", games: ["Free Fire"] },
+  { id: "blood-strike", name: "Blood Strike", detail: "Gold y pases", icon: "ϟ", games: ["Blood Strike"] },
+  { id: "robux", name: "Robux", detail: "Por usuario y recarga interna", icon: "⬡",
+    games: ["Robux por usuario", "Robux · Recarga interna", "Roblox"] },
+  { id: "streaming", name: "Cuentas de streaming", detail: "Planes y suscripciones", icon: "▶",
+    games: ["Cuentas de streaming"] },
+];
 
-class Error(Exception):
-    def __init__(self, message, status="400 Bad Request"):
-        self.message = message
-        self.status = status
+async function store() {
+  const categories = find("categories");
+  const grid = find("products");
+  const title = find("catalog-title");
+  const back = find("catalog-back");
+  const dialog = find("order-dialog");
+  const order = find("order");
+  let selected;
 
+  status("store-status", "Cargando catálogo…");
+  try {
+    const data = await api("/api/catalog");
+    const extraGames = [...new Set(data.products.map((product) => product.game))]
+      .filter((game) => !sections.some((section) => section.games.includes(game)));
+    const groups = sections.concat(extraGames.map((game, index) => ({
+      id: "otros-" + index, name: game, detail: "Ver paquetes", icon: "＋", games: [game],
+    })));
+    categories.replaceChildren(...groups.map((group) => {
+      const card = element("a", "", "category-card");
+      card.href = "#catalogo/" + group.id;
+      card.dataset.category = group.id;
+      const icon = element("span", group.icon, "category-icon");
+      const arrow = element("span", "↗", "category-arrow");
+      icon.setAttribute("aria-hidden", "true");
+      arrow.setAttribute("aria-hidden", "true");
+      card.append(icon, element("h3", group.name), element("p", group.detail), arrow);
+      return card;
+    }));
 
-def respond(start, status, body, mime, extra=()):
-    start(status, [
-        ("Content-Type", mime), ("Content-Length", str(len(body))),
-        ("X-Content-Type-Options", "nosniff"), ("X-Frame-Options", "DENY"),
-        ("Referrer-Policy", "no-referrer"),
-        ("Content-Security-Policy", "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' blob:"),
-        ("Cache-Control", "no-store"), *extra,
-    ])
-    return [body]
+    let returningTo;
+    function render(focus = false) {
+      const group = groups.find((item) => location.hash === "#catalogo/" + item.id);
+      title.textContent = group?.name || "Catálogo";
+      categories.hidden = Boolean(group);
+      back.hidden = !group;
+      grid.hidden = !group;
+      const visible = group ? data.products.filter((product) => group.games.includes(product.game)) : [];
+      status("store-status", group && !visible.length ? "Aún no hay paquetes disponibles en esta categoría." : "");
+      grid.replaceChildren(...visible.map(renderProduct));
+      if (focus && group) {
+        returningTo = group.id;
+        title.focus({ preventScroll: true });
+        find("catalogo").scrollIntoView();
+      } else if (focus && returningTo) {
+        categories.querySelector('[data-category="' + returningTo + '"]')?.focus({ preventScroll: true });
+        find("catalogo").scrollIntoView();
+        returningTo = null;
+      }
+    }
 
+    function renderProduct(product) {
+      const card = element("article", "", "card");
+      const media = product.photo ? element("img", "", "card-media") : element("div", product.game, "card-media placeholder");
+      if (product.photo) {
+        media.src = photoURL(product);
+        media.alt = product.game;
+        media.loading = "lazy";
+      }
+      const body = element("div", "", "card-body");
+      body.append(element("h3", product.name), element("p", product.game, "muted"));
+      if (product.description) body.append(element("p", product.description));
+      body.append(element("p", prices(product).join(" · "), "price"));
+      if (data.whatsapp) {
+        body.append(button(product.game === "Cuentas de streaming" ? "Pedir plan ↗" : "Pedir recarga ↗", "button", () => {
+          selected = product;
+          const streaming = product.game === "Cuentas de streaming";
+          order.reset();
+          find("player-field").hidden = streaming;
+          order.elements.player.required = !streaming;
+          order.elements.currency.replaceChildren(...prices(product).map((item) => new Option(item, item)));
+          find("order-product").textContent = product.game + " · " + product.name;
+          dialog.showModal();
+        }));
+      } else {
+        body.append(element("small", "Pedidos por WhatsApp próximamente"));
+      }
+      card.append(media, body);
+      return card;
+    }
 
-def output(start, value, status="200 OK", extra=()):
-    return respond(start, status, json.dumps(value, ensure_ascii=False).encode(), "application/json; charset=utf-8", extra)
+    window.addEventListener("hashchange", () => render(true));
+    find("close-order").addEventListener("click", () => dialog.close());
+    order.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const streaming = selected.game === "Cuentas de streaming";
+      const player = order.elements.player.value.trim();
+      if (!streaming && !player) {
+        order.elements.player.focus();
+        return;
+      }
+      const details = [
+        streaming ? "Hola, RECARGAS SNK. Quiero un plan de streaming." : "Hola, RECARGAS SNK. Quiero una recarga.",
+        "Categoría: " + selected.game,
+        "Paquete: " + selected.name,
+        "Precio: " + order.elements.currency.value,
+      ];
+      if (!streaming) details.push("ID o usuario: " + player);
+      const message = details.join("\n");
+      window.open("https://wa.me/" + data.whatsapp + "?text=" + encodeURIComponent(message), "_blank", "noopener,noreferrer");
+      dialog.close();
+    });
+    render(Boolean(location.hash.startsWith("#catalogo/")));
+  } catch (error) {
+    status("store-status", error.message, true);
+  }
+}
 
+function readFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result.split(",")[1]);
+    reader.onerror = () => reject(new Error("No se pudo leer la foto."));
+    reader.readAsDataURL(file);
+  });
+}
 
-def request_json(env):
-    if env.get("CONTENT_TYPE", "").split(";")[0] != "application/json":
-        raise Error("Formato de solicitud inválido.")
-    try:
-        size = int(env.get("CONTENT_LENGTH") or 0)
-        if not 0 < size <= 7_100_000:
-            raise Error("La solicitud excede el tamaño permitido.", "413 Payload Too Large")
-        body = json.loads(env["wsgi.input"].read(size))
-        if isinstance(body, dict):
-            return body
-    except (ValueError, RecursionError):
-        pass
-    raise Error("Solicitud inválida.")
+async function admin() {
+  const login = find("login");
+  const editor = find("editor");
+  const settings = find("settings");
+  const rateForm = find("rate-form");
+  const preview = find("photo-preview");
+  let editing = null;
+  let previewURL;
 
+  function showPreview(url) {
+    if (previewURL) URL.revokeObjectURL(previewURL);
+    previewURL = url?.startsWith("blob:") ? url : null;
+    preview.hidden = !url;
+    if (url) preview.src = url;
+    else preview.removeAttribute("src");
+  }
 
-def session_hash(env):
-    cookie = SimpleCookie()
-    cookie.load(env.get("HTTP_COOKIE", ""))
-    token = cookie.get("snk_session")
-    if token and re.fullmatch(r"[\w-]{43}", token.value):
-        return hashlib.sha256((token.value + PASSWORD).encode()).hexdigest()
-    return ""
+  function edit(product = null) {
+    editing = product;
+    editor.reset();
+    find("editor-title").textContent = product ? "Editar producto" : "Nuevo producto";
+    find("cancel-edit").hidden = !product;
+    find("remove-photo").hidden = !product?.photo;
+    status("editor-status");
+    showPreview(product?.photo ? photoURL(product) : null);
+    if (!product) return;
+    for (const key of ["name", "game", "description"]) editor.elements[key].value = product[key];
+    editor.elements.usd.value = product.usd === null ? "" : (product.usd / 100).toFixed(2);
+    const fixedBs = "vesOverride" in product ? product.vesOverride : product.ves;
+    editor.elements.ves.value = fixedBs == null ? "" : (fixedBs / 100).toFixed(2);
+    editor.elements.active.checked = Boolean(product.active);
+    editor.scrollIntoView({ block: "nearest" });
+    editor.elements.name.focus({ preventScroll: true });
+  }
 
+  function view(loggedIn) {
+    find("login-box").hidden = loggedIn;
+    find("dashboard").hidden = !loggedIn;
+  }
 
-def cookie_header(token, age):
-    secure = "; Secure" if SECURE else ""
-    return [("Set-Cookie", f"snk_session={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={age}{secure}")]
+  function onError(error, target) {
+    if (error.status === 401 && target !== "admin-status") {
+      view(false);
+      status("admin-status", error.message, true);
+      return;
+    }
+    status(target, error.message, true);
+  }
 
+  async function refresh() {
+    const data = await api("/api/admin/catalog");
+    if (!editor.elements.game.options.length) {
+      editor.elements.game.append(...data.games.map((game) => new Option(game, game)));
+      settings.elements.whatsapp.value = data.whatsapp;
+    }
+    if (rateForm && data.rate !== undefined) rateForm.elements.rate.value = (data.rate / 100).toFixed(2);
+    find("product-count").textContent = data.products.length;
+    const rows = data.products.map((product) => {
+      const row = element("article", "", "admin-row");
+      const thumb = product.photo ? element("img", "", "thumb") : element("div", "", "thumb");
+      if (product.photo) {
+        thumb.src = photoURL(product);
+        thumb.alt = "";
+      }
+      const details = element("div");
+      details.append(element("strong", product.name), element("p", prices(product).join(" · "), "price"));
+      details.append(element("small", product.game + (product.active ? " · Visible" : " · Oculto")));
+      const actions = element("div", "", "row-actions");
+      actions.append(button("Editar", "ghost", () => edit(product)), button("Eliminar", "ghost", async (event) => {
+        if (!window.confirm("¿Eliminar «" + product.name + "» del catálogo?")) return;
+        event.currentTarget.disabled = true;
+        try {
+          await api("/api/admin/products/" + product.id, "DELETE", {});
+          if (editing?.id === product.id) edit();
+          await refresh();
+          status("admin-status", "Producto eliminado.");
+        } catch (error) {
+          onError(error, "editor-status");
+        }
+      }));
+      row.append(thumb, details, actions);
+      return row;
+    });
+    find("admin-products").replaceChildren(...(rows.length ? rows : [element("p", "Agrega tu primer producto desde el formulario.", "muted")]));
+    view(true);
+  }
 
-def login(env, db, start):
-    body = request_json(env)
-    password = body.get("password")
-    slot = int(time.time()) // 900
-    db.execute("DELETE FROM login_rate WHERE slot < ?", (slot,))
-    db.execute("INSERT OR IGNORE INTO login_rate VALUES (?, 0)", (slot,))
-    if db.execute("SELECT attempts FROM login_rate WHERE slot=?", (slot,)).fetchone()[0] >= 12:
-        db.commit()
-        return output(start, {"error": "Demasiados intentos. Vuelve a intentar en unos minutos."}, "429 Too Many Requests")
-    if not isinstance(password, str) or not hmac.compare_digest(password.encode(), PASSWORD.encode()):
-        db.execute("UPDATE login_rate SET attempts=attempts+1 WHERE slot=?", (slot,))
-        db.commit()
-        return output(start, {"error": "Contraseña incorrecta."}, "401 Unauthorized")
-    db.execute("DELETE FROM login_rate")
-    db.execute("DELETE FROM sessions WHERE expires <= ?", (time.time(),))
-    token = secrets.token_urlsafe(32)
-    digest = hashlib.sha256((token + PASSWORD).encode()).hexdigest()
-    db.execute("INSERT INTO sessions VALUES (?, ?)", (digest, int(time.time()) + HOURS * 3600))
-    db.commit()
-    return output(start, {"ok": True}, extra=cookie_header(token, HOURS * 3600))
+  function submit(form, target, task) {
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const submitter = event.submitter || form.querySelector("button");
+      submitter.disabled = true;
+      status(target);
+      try {
+        await task();
+      } catch (error) {
+        onError(error, target);
+      } finally {
+        submitter.disabled = false;
+      }
+    });
+  }
 
+  submit(login, "admin-status", async () => {
+    await api("/api/admin/login", "POST", { password: login.elements.password.value });
+    login.reset();
+    await refresh();
+  });
 
-def text_field(body, field, limit, required=False):
-    value = body.get(field, "")
-    if isinstance(value, str):
-        value = value.strip()
-        if len(value) <= limit and (value or not required):
-            return value
-    raise Error("Revisa el nombre, juego o descripción del producto.")
+  submit(editor, "editor-status", async () => {
+    const productId = editing?.id;
+    const fields = editor.elements;
+    const values = Object.fromEntries(["name", "game", "description", "usd", "ves"].map((key) => [key, fields[key].value.trim()]));
+    values.active = fields.active.checked;
+    values.removeImage = fields.removeImage.checked;
+    const file = fields.photo.files[0];
+    if (file) {
+      if (file.size > 5 * 1024 * 1024) throw new Error("La foto puede pesar hasta 5 MB.");
+      values.image = await readFile(file);
+    }
+    await api("/api/admin/products" + (productId ? "/" + productId : ""), productId ? "PUT" : "POST", values);
+    if (editing?.id === productId) edit();
+    await refresh();
+    status("editor-status", "Producto guardado.");
+  });
 
+  if (rateForm) {
+    submit(rateForm, "rate-status", async () => {
+      await api("/api/admin/rate", "POST", { rate: rateForm.elements.rate.value.trim() });
+      await refresh();
+      status("rate-status", "Tasa guardada. Precios automáticos actualizados.");
+    });
+  }
 
-def cents(body, field):
-    value = body.get(field, "")
-    if value == "":
-        return None
-    try:
-        if isinstance(value, str) and re.fullmatch(r"\d{1,9}(?:[.,]\d{1,2})?", value):
-            amount = Decimal(value.replace(",", "."))
-            if amount > 0:
-                return int(amount * 100)
-    except InvalidOperation:
-        pass
-    raise Error("Ingresa un precio mayor que cero con hasta dos decimales.")
+  submit(settings, "settings-status", async () => {
+    const whatsapp = settings.elements.whatsapp.value.trim();
+    await api("/api/admin/settings", "POST", { whatsapp });
+    status("settings-status", "Número guardado.");
+  });
 
+  find("cancel-edit").addEventListener("click", () => edit());
+  editor.elements.photo.addEventListener("change", () => {
+    const file = editor.elements.photo.files[0];
+    showPreview(file ? URL.createObjectURL(file) : editing?.photo ? photoURL(editing) : null);
+  });
+  find("logout").addEventListener("click", async () => {
+    try {
+      await api("/api/admin/logout", "POST", {});
+      edit();
+      view(false);
+      status("admin-status", "Sesión cerrada.");
+    } catch (error) {
+      if (error.status === 401) view(false);
+      onError(error, "admin-status");
+    }
+  });
 
-def decode_image(value):
-    try:
-        data = base64.b64decode(value, validate=True)
-    except (ValueError, TypeError, binascii.Error):
-        raise Error("La imagen es inválida.")
-    if len(data) > 5 * 1024 * 1024:
-        raise Error("La foto puede pesar hasta 5 MB.")
-    if data.startswith(b"\x89PNG\r\n\x1a\n"):
-        return data, "image/png"
-    if data.startswith(b"\xff\xd8\xff"):
-        return data, "image/jpeg"
-    if data.startswith(b"RIFF") and data[8:12] == b"WEBP":
-        return data, "image/webp"
-    raise Error("Sube una imagen JPG, PNG o WebP.")
+  try {
+    await refresh();
+  } catch (error) {
+    view(false);
+    if (error.status !== 401) onError(error, "admin-status");
+  }
+}
 
-
-def product_write(db, body, product_id):
-    name = text_field(body, "name", 100, True)
-    game = text_field(body, "game", 50, True)
-    description = text_field(body, "description", 300)
-    if game not in GAMES:
-        raise Error("Selecciona un juego de la lista.")
-    usd, ves = cents(body, "usd"), cents(body, "ves")
-    if usd is None and ves is None:
-        raise Error("Ingresa el precio en USDT o en Bs.")
-    fields = (name, game, description, usd, ves, int(body.get("active") is True), secrets.token_hex(8))
-    if product_id is None:
-        product_id = db.execute("""
-          INSERT INTO products (name,game,description,usd,ves,active,revision)
-          VALUES (?,?,?,?,?,?,?)
-        """, fields).lastrowid
-    else:
-        updated = db.execute("""
-          UPDATE products SET name=?,game=?,description=?,usd=?,ves=?,active=?,revision=? WHERE id=?
-        """, (*fields, product_id))
-        if not updated.rowcount:
-            raise Error("El producto ya no existe.", "404 Not Found")
-    if body.get("image"):
-        db.execute("UPDATE products SET image=?,mime=? WHERE id=?", (*decode_image(body["image"]), product_id))
-    elif body.get("removeImage") is True:
-        db.execute("UPDATE products SET image=NULL,mime=NULL WHERE id=?", (product_id,))
-    return product_id
-
-
-def catalog(db, admin):
-    query = "SELECT id,name,game,description,usd,ves,active,image IS NOT NULL AS photo,revision FROM products"
-    if not admin:
-        query += " WHERE active=1"
-    rate = db.execute("SELECT cents FROM exchange_rate WHERE id=1").fetchone()[0]
-    products = []
-    for row in db.execute(query + " ORDER BY id DESC"):
-        product = dict(row)
-        if admin:
-            product["vesOverride"] = product["ves"]
-        if product["ves"] is None and product["usd"] is not None:
-            product["ves"] = (product["usd"] * rate + 50) // 100
-        products.append(product)
-    whatsapp = db.execute("SELECT whatsapp FROM settings WHERE id=1").fetchone()[0]
-    result = {"products": products, "whatsapp": whatsapp, "games": GAMES}
-    if admin:
-        result["rate"] = rate
-    return result
-
-
-def route(env, start):
-    path, method = env["PATH_INFO"], env["REQUEST_METHOD"]
-    static = {"/": ("index.html", "text/html"), "/admin": ("admin.html", "text/html"),
-              "/style.css": ("style.css", "text/css"), "/app.js": ("app.js", "text/javascript")}
-    cover = re.fullmatch(r"/portadas/(free-fire|blood-strike|robux|streaming)\.webp", path)
-    if method == "GET" and cover:
-        asset = ROOT / "public" / "portadas" / (cover[1] + ".webp")
-        if not asset.is_file():
-            asset = ROOT / "public" / "public" / (cover[1] + ".webp")
-        if not asset.is_file():
-            raise Error("Portada no encontrada.", "404 Not Found")
-        return respond(start, "200 OK", asset.read_bytes(), "image/webp")
-    if method == "GET" and path in static:
-        filename, mime = static[path]
-        return respond(start, "200 OK", (ROOT / "public" / filename).read_bytes(), mime + "; charset=utf-8")
-    with database() as db:
-        if method == "GET" and path == "/api/catalog":
-            return output(start, catalog(db, False))
-        if method == "POST" and path == "/api/admin/login":
-            return login(env, db, start)
-        digest = session_hash(env)
-        admin = bool(digest and db.execute(
-            "SELECT 1 FROM sessions WHERE token=? AND expires>?", (digest, time.time())
-        ).fetchone())
-        image = re.fullmatch(r"/media/([0-9]{1,15})", path)
-        if image and method == "GET":
-            row = db.execute("SELECT image,mime,active FROM products WHERE id=?", (int(image[1]),)).fetchone()
-            if row and row["image"] and (row["active"] or admin):
-                return respond(start, "200 OK", row["image"], row["mime"])
-        if path.startswith("/api/admin/"):
-            if not admin:
-                raise Error("Inicia sesión para continuar.", "401 Unauthorized")
-            if method == "GET" and path == "/api/admin/catalog":
-                return output(start, catalog(db, True))
-            if method == "POST" and path == "/api/admin/logout":
-                request_json(env)
-                db.execute("DELETE FROM sessions WHERE token=?", (digest,))
-                db.commit()
-                return output(start, {"ok": True}, extra=cookie_header("", 0))
-            if method == "POST" and path == "/api/admin/rate":
-                rate = cents(request_json(env), "rate")
-                if rate is None:
-                    raise Error("Ingresa la tasa en Bs por 1 USDT.")
-                db.execute("UPDATE exchange_rate SET cents=? WHERE id=1", (rate,))
-                db.commit()
-                return output(start, {"ok": True})
-            if method == "POST" and path == "/api/admin/settings":
-                whatsapp = request_json(env).get("whatsapp", "")
-                if not isinstance(whatsapp, str) or not re.fullmatch(r"(?:[1-9][0-9]{7,14})?", whatsapp):
-                    raise Error("Escribe el número completo con código de país, solo dígitos.")
-                db.execute("UPDATE settings SET whatsapp=? WHERE id=1", (whatsapp,))
-                db.commit()
-                return output(start, {"ok": True})
-            product = re.fullmatch(r"/api/admin/products(?:/([0-9]{1,15}))?", path)
-            if product and ((method == "POST" and not product[1]) or (method == "PUT" and product[1])):
-                product_id = product_write(db, request_json(env), int(product[1]) if product[1] else None)
-                db.commit()
-                return output(start, {"id": product_id})
-            if product and method == "DELETE" and product[1]:
-                request_json(env)
-                db.execute("DELETE FROM products WHERE id=?", (int(product[1]),))
-                db.commit()
-                return output(start, {"ok": True})
-    raise Error("Página no encontrada.", "404 Not Found")
-
-
-def application(env, start):
-    try:
-        return route(env, start)
-    except Error as error:
-        return output(start, {"error": error.message}, error.status)
-    except sqlite3.OperationalError:
-        return output(start, {"error": "No se pudo acceder al catálogo. Intenta de nuevo."}, "503 Service Unavailable")
-
-
-class Server(ThreadingMixIn, WSGIServer):
-    daemon_threads = True
-
-
-if __name__ == "__main__":
-    initialize()
-    host = os.environ.get("SNK_HOST", "127.0.0.1")
-    port = int(os.environ.get("PORT", "8000"))
-    with make_server(host, port, application, server_class=Server) as server:
-        print(f"RECARGAS SNK disponible en http://{host}:{port}", flush=True)
-        server.serve_forever()
+if (document.body.dataset.page === "store") store();
+else admin();
