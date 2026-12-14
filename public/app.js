@@ -61,6 +61,7 @@ async function store() {
   const dialog = find("order-dialog");
   const order = find("order");
   const mobilePayment = find("mobile-payment");
+  const binancePayment = find("binance-payment");
   const paymentFeedback = find("payment-feedback");
   const receiptReader = find("receipt-reader");
   let receiptRun = 0;
@@ -82,8 +83,13 @@ async function store() {
 
 
   function updatePayment() {
+    const currency = order.elements.currency.value;
+    if (binancePayment) {
+      binancePayment.hidden = currency !== "usd";
+      if (!binancePayment.hidden) status("binance-feedback", "Envía el comprobante por WhatsApp después de pagar.");
+    }
     if (!mobilePayment) return;
-    const isBolivars = order.elements.currency.value === "ves";
+    const isBolivars = currency === "ves";
     mobilePayment.hidden = !isBolivars;
     mobilePayment.disabled = !isBolivars;
     if (isBolivars) updateAccount();
@@ -219,6 +225,16 @@ async function store() {
         });
       });
     }
+    if (binancePayment) {
+      find("copy-binance-pay").addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(find("binance-pay-id").textContent);
+          status("binance-feedback", "Pay ID copiado.");
+        } catch {
+          status("binance-feedback", "Selecciona el Pay ID y cópialo manualmente.", true);
+        }
+      });
+    }
     order.addEventListener("submit", (event) => {
       event.preventDefault();
       const streaming = selected.game === "Cuentas de streaming";
@@ -240,6 +256,7 @@ async function store() {
         if (reference) details.push("Referencia: " + reference);
 
       }
+      if (binancePayment && !binancePayment.hidden) details.push("Método: Binance Pay");
       const message = details.join("\n");
       window.open("https://wa.me/" + data.whatsapp + "?text=" + encodeURIComponent(message), "_blank", "noopener,noreferrer");
       dialog.close();
