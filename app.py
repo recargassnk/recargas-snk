@@ -120,7 +120,7 @@ def respond(start, status, body, mime, extra=()):
         ("Content-Type", mime), ("Content-Length", str(len(body))),
         ("X-Content-Type-Options", "nosniff"), ("X-Frame-Options", "DENY"),
         ("Referrer-Policy", "no-referrer"),
-        ("Content-Security-Policy", "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' blob:"),
+        ("Content-Security-Policy", "default-src 'self'; connect-src 'self' https://verificar-freefire.recargassnk.workers.dev; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' blob:"),
         ("Cache-Control", "no-store"), *extra,
     ])
     return [body]
