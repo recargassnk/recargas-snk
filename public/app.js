@@ -339,5 +339,25 @@ async function admin() {
   }
 }
 
-if (document.body.dataset.page === "store") store();
-else admin();
+function showGroupInvite() {
+  const dialog = find("group-invite");
+  if (!dialog || typeof dialog.showModal !== "function") return;
+  const key = "snk-group-invite-seen";
+
+  try {
+    if (sessionStorage.getItem(key)) return;
+    sessionStorage.setItem(key, "1");
+  } catch {
+    // The invitation is still accessible if session storage is blocked.
+  }
+
+  find("group-invite-join").addEventListener("click", () => dialog.close());
+  dialog.showModal();
+}
+
+if (document.body.dataset.page === "store") {
+  showGroupInvite();
+  store();
+} else {
+  admin();
+}
