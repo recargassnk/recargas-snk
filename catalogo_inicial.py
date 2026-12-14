@@ -5,14 +5,26 @@ ROBUX_USUARIO = "Robux por usuario"
 ROBUX_INTERNA = "Robux · Recarga interna"
 
 FREE_FIRE = (
-    ("110 diamantes", "100 + 10 de bono", 69),
-    ("341 diamantes", "310 + 31 de bono", 211),
-    ("572 diamantes", "520 + 52 de bono", 353),
-    ("1.166 diamantes", "1.060 + 106 de bono", 656),
-    ("2.398 diamantes", "2.180 + 218 de bono", 1293),
-    ("6.160 diamantes", "5.600 + 560 de bono", 3370),
-    ("Membresía semanal", "340 diamantes", 200),
-    ("Membresía mensual", "1.800 diamantes", 820),
+    ("110 diamantes", "100 + 10 de bono", 74),
+    ("220 diamantes", "", 150),
+    ("341 diamantes", "310 + 31 de bono", 227),
+    ("451 diamantes", "", 299),
+    ("572 diamantes", "520 + 52 de bono", 378),
+    ("682 diamantes", "", 452),
+    ("792 diamantes", "", 527),
+    ("913 diamantes", "", 605),
+    ("1.166 diamantes", "1.060 + 106 de bono", 703),
+    ("1.507 diamantes", "", 928),
+    ("1.738 diamantes", "", 1083),
+    ("2.398 diamantes", "2.180 + 218 de bono", 1386),
+    ("2.970 diamantes", "", 1756),
+    ("3.564 diamantes", "", 2078),
+    ("4.796 diamantes", "", 2762),
+    ("5.368 diamantes", "", 3142),
+    ("6.160 diamantes", "5.600 + 560 de bono", 3611),
+    ("12.320 diamantes", "", 7221),
+    ("Membresía semanal", "340 diamantes", 215),
+    ("Membresía mensual", "1.800 diamantes", 1020),
 )
 
 POR_USUARIO = (
