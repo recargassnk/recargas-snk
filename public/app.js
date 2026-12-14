@@ -252,9 +252,19 @@ async function store() {
 
     function renderProduct(product) {
       const card = element("article", "", "card");
-      const media = product.photo ? element("img", "", "card-media") : element("div", product.game, "card-media placeholder");
-      if (product.photo) {
-        media.src = photoURL(product);
+      const streamingCovers = {
+        "Netflix": "/portadas/netflix.webp",
+        "Disney+": "/portadas/disney.webp",
+        "Paramount+": "/portadas/paramount.webp",
+      };
+      const brand = product.name.split(" · ", 1)[0];
+      const cover = product.photo ? photoURL(product) :
+        product.game === "Cuentas de streaming" && Object.hasOwn(streamingCovers, brand)
+          ? streamingCovers[brand] : null;
+      const media = cover ? element("img", "", "card-media") :
+        element("div", product.game, "card-media placeholder");
+      if (cover) {
+        media.src = cover;
         media.alt = product.game;
         media.loading = "lazy";
       }
