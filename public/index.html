@@ -19,6 +19,15 @@
 <nav id="categories" class="category-grid" aria-label="Categorías del catálogo"></nav>
 <p id="store-status" role="status"></p>
 <div id="products" class="grid" hidden></div></section>
+<dialog id="group-invite" class="group-invite" aria-labelledby="group-invite-title" aria-describedby="group-invite-description">
+  <form method="dialog">
+    <button class="ghost group-invite-close" aria-label="Cerrar invitación" autofocus>×</button>
+    <h2 id="group-invite-title">Únete al grupo de WhatsApp</h2>
+    <p id="group-invite-description">La comunidad de RECARGAS SNK.</p>
+    <a id="group-invite-join" class="button" href="https://chat.whatsapp.com/IgyZVspVParBQsFeyqDNJa" target="_blank" rel="noopener noreferrer">Unirme al grupo ↗</a>
+    <button class="ghost" value="continue">Seguir a la tienda</button>
+  </form>
+</dialog>
 <dialog id="order-dialog"><form id="order"><div class="section-head"><h2 id="order-title">Haz tu pedido</h2><button type="button" id="close-order" class="ghost">Cerrar</button></div>
 <p id="order-product"></p><label>Moneda<select name="currency" required></select></label>
 <label id="player-field">ID de jugador o nombre de usuario<input name="player" maxlength="80" autocomplete="off"></label>
@@ -41,6 +50,7 @@
       <div class="footer-group">
         <h2>Soporte</h2>
         <a id="footer-whatsapp" hidden>Contacto por WhatsApp ↗</a>
+        <a href="https://chat.whatsapp.com/IgyZVspVParBQsFeyqDNJa" target="_blank" rel="noopener noreferrer">Grupo de WhatsApp ↗</a>
       </div>
       <div class="footer-group">
         <h2>Datos de la tienda</h2>
