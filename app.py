@@ -466,10 +466,12 @@ def route(env, start):
         if not logo.is_file():
             raise Error("Logo no encontrado.", "404 Not Found")
         return respond(start, "200 OK", logo.read_bytes(), "image/png")
-    if method == "GET" and path == "/portadas/robux-dorado.png":
-        asset = ROOT / "public" / "portadas" / "robux-dorado.png"
+    icon = re.fullmatch(r"/portadas/(robux-dorado|gold-(?:100|300|500|1000|2000|5000))\.png", path)
+    if method == "GET" and icon:
+        filename = icon[1] + ".png"
+        asset = ROOT / "public" / "portadas" / filename
         if not asset.is_file():
-            asset = ROOT / "public" / "public" / "robux-dorado.png"
+            asset = ROOT / "public" / "public" / filename
         if not asset.is_file():
             raise Error("Portada no encontrada.", "404 Not Found")
         return respond(start, "200 OK", asset.read_bytes(), "image/png")
