@@ -99,8 +99,10 @@ async function store() {
   const playerField = order.elements.player;
   let verifiedPlayer;
   let lookupRevision = 0;
+  let lookupTimer;
 
   function resetPlayerCheck() {
+    clearTimeout(lookupTimer);
     lookupRevision++;
     verifiedPlayer = null;
     if (!verifyButton) return;
@@ -108,31 +110,38 @@ async function store() {
     status("free-fire-status");
   }
 
+  async function verifyPlayer() {
+    const uid = playerField.value.trim();
+    if (freeFireCheck.hidden || verifyButton.disabled || verifiedPlayer?.id === uid) return;
+    resetPlayerCheck();
+    if (!/^[0-9]{5,20}$/.test(uid)) {
+      status("free-fire-status", "Ingresa un ID de Free Fire de 5 a 20 números.", true);
+      return;
+    }
+    const current = lookupRevision;
+    verifyButton.disabled = true;
+    status("free-fire-status", "Buscando jugador…");
+    try {
+      const result = await api("/api/free-fire/verificar-id", "POST", { uid });
+      if (current !== lookupRevision || playerField.value.trim() !== uid) return;
+      verifiedPlayer = result;
+      status("free-fire-status", result.nombre ? "Jugador verificado: " + result.nombre : "ID de Free Fire verificado.");
+    } catch (error) {
+      if (current === lookupRevision) status("free-fire-status", error.message, true);
+    } finally {
+      if (current === lookupRevision) verifyButton.disabled = false;
+    }
+  }
+
   if (verifyButton) {
-    playerField.addEventListener("input", resetPlayerCheck);
-    dialog.addEventListener("close", resetPlayerCheck);
-    verifyButton.addEventListener("click", async () => {
-      const uid = playerField.value.trim();
+    playerField.addEventListener("input", () => {
       resetPlayerCheck();
-      if (!/^[0-9]{5,20}$/.test(uid)) {
-        status("free-fire-status", "Ingresa un ID de Free Fire de 5 a 20 números.", true);
-        playerField.focus();
-        return;
-      }
-      const current = lookupRevision;
-      verifyButton.disabled = true;
-      status("free-fire-status", "Buscando jugador…");
-      try {
-        const result = await api("/api/free-fire/verificar-id", "POST", { uid });
-        if (current !== lookupRevision) return;
-        verifiedPlayer = result;
-        status("free-fire-status", "Jugador verificado: " + result.nombre + (result.region ? " · " + result.region : ""));
-      } catch (error) {
-        if (current === lookupRevision) status("free-fire-status", error.message, true);
-      } finally {
-        if (current === lookupRevision) verifyButton.disabled = false;
+      if (!freeFireCheck.hidden && /^[0-9]{5,20}$/.test(playerField.value.trim())) {
+        lookupTimer = setTimeout(verifyPlayer, 1000);
       }
     });
+    dialog.addEventListener("close", resetPlayerCheck);
+    verifyButton.addEventListener("click", verifyPlayer);
   }
   let selected;
 
@@ -289,7 +298,7 @@ async function store() {
         "Precio: " + paymentMethods.querySelector(":checked").dataset.total,
       ];
       if (!streaming) details.push("ID o usuario: " + player);
-      if (selected.game === "Free Fire" && verifiedPlayer?.id === player) {
+      if (selected.game === "Free Fire" && verifiedPlayer?.id === player && verifiedPlayer.nombre) {
         details.push("Jugador: " + verifiedPlayer.nombre);
       }
       if (mobilePayment && !mobilePayment.disabled) {
