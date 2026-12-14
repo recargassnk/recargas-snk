@@ -161,3 +161,11 @@ body[data-page="store"]::before{
 .store-image-fields .button{margin-top:26px}
 .store-image-preview{display:block;width:min(100%,400px);height:152px;object-fit:contain;object-position:center;background:#101012;border:1px solid var(--line);border-radius:10px}
 @media(max-width:760px){.store-image-fields{grid-template-columns:1fr}.store-image-fields .button{margin-top:0}}
+
+.mobile-payment{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0;padding:10px;border:1px solid var(--line);border-radius:10px;min-width:0}
+.mobile-payment legend{padding:0 5px;font-weight:800}
+.mobile-payment>p{grid-column:1/-1;color:var(--muted);font-size:.82rem}
+.payment-account{display:flex;align-items:flex-start;gap:8px;padding:9px;border:1px solid #41414a;border-radius:8px;font-size:.78rem;cursor:pointer}
+.payment-account input{width:auto;flex:none;margin:4px 0 0;accent-color:var(--lime)}
+.payment-account:has(input:checked){border-color:var(--lime)}
+@media(max-width:390px){.mobile-payment{grid-template-columns:1fr}}
