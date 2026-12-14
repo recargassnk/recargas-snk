@@ -28,20 +28,20 @@ FREE_FIRE = (
 )
 
 POR_USUARIO = (
-    ("100 Robux", "", 102),
-    ("200 Robux", "", 197),
-    ("400 Robux", "", 387),
-    ("500 Robux", "", 462),
-    ("800 Robux (18+)", "", 746),
-    ("800 Robux (U18)", "", 767),
-    ("1.000 Robux", "", 938),
-    ("1.500 Robux", "", 1408),
-    ("1.700 Robux", "", 1618),
+    ("100 Robux", "18+ / U18", 103),
+    ("200 Robux", "18+ / U18", 198),
+    ("400 Robux", "18+ / U18", 391),
+    ("500 Robux", "18+ / U18", 466),
+    ("800 Robux (18+)", "", 753),
+    ("800 Robux (U18)", "", 774),
+    ("1.000 Robux", "18+ / U18", 946),
+    ("1.500 Robux", "18+ / U18", 1419),
+    ("1.700 Robux", "18+", 1631),
     ("2.000 Robux", "", 1875),
-    ("2.500 Robux", "", 2347),
-    ("4.500 Robux", "", 4225),
+    ("2.500 Robux", "18+ / U18", 2365),
+    ("4.500 Robux", "18+ / U18", 4258),
     ("5.000 Robux (U18)", "", 4426),
-    ("5.000 Robux (18+)", "", 4690),
+    ("5.000 Robux (18+)", "", 4732),
 )
 
 INTERNA = (
@@ -58,9 +58,28 @@ INTERNA = (
 )
 
 
+BLOOD_STRIKE = (
+    ("100 Gold", "+5 de bono", 83),
+    ("300 Gold", "+20 de bono", 249),
+    ("500 Gold", "+40 de bono", 416),
+    ("1.000 Gold", "+100 de bono", 832),
+    ("2.000 Gold", "+260 de bono", 1663),
+    ("5.000 Gold", "+800 de bono", 4157),
+)
+
+STREAMING = (
+    ("Netflix · 1 perfil", "", 410),
+    ("Netflix · Cuenta completa", "", 1612),
+)
+
+
 def productos():
     for grupo, paquetes in (
-        ("Free Fire", FREE_FIRE), (ROBUX_USUARIO, POR_USUARIO), (ROBUX_INTERNA, INTERNA)
+        ("Free Fire", FREE_FIRE),
+        ("Blood Strike", BLOOD_STRIKE),
+        (ROBUX_USUARIO, POR_USUARIO),
+        (ROBUX_INTERNA, INTERNA),
+        ("Cuentas de streaming", STREAMING),
     ):
         for nombre, descripcion, usd in paquetes:
             yield nombre, grupo, descripcion, usd, usd * TASA_BS
