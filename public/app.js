@@ -179,6 +179,7 @@ async function admin() {
   const editor = find("editor");
   const settings = find("settings");
   const rateForm = find("rate-form");
+  const storeImageForm = find("store-image-form");
   const preview = find("photo-preview");
   let editing = null;
   let previewURL;
@@ -301,7 +302,46 @@ async function admin() {
   });
 
   if (rateForm) {
-    submit(rateForm, "rate-status", async () => {
+    if (storeImageForm) {
+    const paths = {
+      logo: "/logo-navidad.png",
+      portada: "/portadas/inicio.webp",
+      fondo: "/portadas/fondo-tienda.webp",
+    };
+    const { slot, photo } = storeImageForm.elements;
+    const imagePreview = find("store-image-preview");
+    let selectionURL;
+
+    function showStoreImage() {
+      if (selectionURL) URL.revokeObjectURL(selectionURL);
+      selectionURL = photo.files[0] ? URL.createObjectURL(photo.files[0]) : null;
+      imagePreview.src = selectionURL || paths[slot.value] + "?preview=" + Date.now();
+    }
+
+    slot.addEventListener("change", () => {
+      photo.value = "";
+      status("store-image-status");
+      showStoreImage();
+    });
+    photo.addEventListener("change", showStoreImage);
+    showStoreImage();
+
+    submit(storeImageForm, "store-image-status", async () => {
+      const selectedSlot = slot.value;
+      const file = photo.files[0];
+      if (!file) throw new Error("Selecciona una imagen.");
+      if (file.size > 5 * 1024 * 1024) throw new Error("La foto puede pesar hasta 5 MB.");
+      const image = await readFile(file);
+      await api("/api/admin/store-images/" + selectedSlot, "PUT", { image });
+      if (slot.value === selectedSlot && photo.files[0] === file) {
+        photo.value = "";
+        showStoreImage();
+      }
+      status("store-image-status", "Imagen guardada. Ya se muestra en la tienda.");
+    });
+  }
+
+  submit(rateForm, "rate-status", async () => {
       await api("/api/admin/rate", "POST", { rate: rateForm.elements.rate.value.trim() });
       await refresh();
       status("rate-status", "Tasa guardada. Precios automáticos actualizados.");
