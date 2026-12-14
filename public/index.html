@@ -28,22 +28,41 @@
     <button class="ghost" value="continue">Seguir a la tienda</button>
   </form>
 </dialog>
-<dialog id="order-dialog"><form id="order"><div class="section-head"><h2 id="order-title">Haz tu pedido</h2><button type="button" id="close-order" class="ghost">Cerrar</button></div>
-<p id="order-product"></p><label>Moneda<select name="currency" required></select></label>
-<fieldset id="mobile-payment" class="mobile-payment" hidden disabled>
-  <legend>Pago Móvil</legend>
-  <p>Elige una de las dos cuentas y envía el comprobante por WhatsApp.</p>
-  <label class="payment-account">
-    <input type="radio" name="paymentAccount" value="1" required>
-    <span><strong>Cuenta 1</strong><br>Banco Venezolano de Crédito<br>Cédula V-32182959<br>Teléfono 0412-7270559</span>
-  </label>
-  <label class="payment-account">
-    <input type="radio" name="paymentAccount" value="2" required>
-    <span><strong>Cuenta 2</strong><br>Banco Venezolano de Crédito<br>Cédula V-18548131<br>Teléfono 0426-9441956</span>
-  </label>
-</fieldset>
-<label id="player-field">ID de jugador o nombre de usuario<input name="player" maxlength="80" autocomplete="off"></label>
-<button class="button" type="submit">Abrir WhatsApp ↗</button></form></dialog>
+<dialog id="order-dialog" aria-labelledby="order-title">
+  <form id="order">
+    <header class="order-header">
+      <h2 id="order-title">Haz tu pedido</h2>
+      <button type="button" id="close-order" class="order-close" autofocus aria-label="Cerrar pedido">×</button>
+    </header>
+    <div class="order-content">
+      <p id="order-product"></p>
+      <div class="order-fields">
+        <label>Moneda y total<select name="currency" required></select></label>
+        <label id="player-field">ID de jugador o usuario<input name="player" maxlength="80" autocomplete="off"></label>
+      </div>
+      <fieldset id="mobile-payment" class="mobile-payment" hidden disabled>
+        <legend>Pago Móvil</legend>
+        <div class="payment-heading">
+          <strong>Banco Venezolano de Crédito</strong>
+          <label>Cuenta destino
+            <select name="paymentAccount">
+              <option value="1" data-identity="V-32182959" data-phone="0412-7270559">Cuenta 1</option>
+              <option value="2" data-identity="V-18548131" data-phone="0426-9441956">Cuenta 2</option>
+            </select>
+          </label>
+        </div>
+        <div class="payment-data">
+          <div><span>Cédula</span><strong id="payment-identity">V-32182959</strong>
+            <button type="button" class="ghost payment-copy" data-copy="payment-identity" aria-label="Copiar cédula">Copiar</button></div>
+          <div><span>Teléfono</span><strong id="payment-phone">0412-7270559</strong>
+            <button type="button" class="ghost payment-copy" data-copy="payment-phone" aria-label="Copiar teléfono">Copiar</button></div>
+        </div>
+        <p id="payment-feedback" class="payment-feedback" role="status">Envía el comprobante por WhatsApp después de pagar.</p>
+      </fieldset>
+      <button class="button order-send" type="submit">Abrir WhatsApp ↗</button>
+    </div>
+  </form>
+</dialog>
 </main>
 <footer class="site-footer">
   <div class="shell">
