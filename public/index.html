@@ -37,7 +37,10 @@
     <div class="order-content">
       <p id="order-product"></p>
       <div class="order-fields">
-        <label>Moneda y total<select name="currency" required></select></label>
+        <fieldset class="method-picker">
+          <legend>Método de pago</legend>
+          <div id="payment-methods" class="payment-methods"></div>
+        </fieldset>
         <label id="player-field">ID de jugador o usuario<input name="player" maxlength="80" autocomplete="off"></label>
       </div>
       <fieldset id="mobile-payment" class="mobile-payment" hidden disabled>
@@ -72,13 +75,23 @@
           <p id="receipt-status" class="payment-feedback" role="status"></p>
         </div>
       </fieldset>
-      <fieldset id="binance-payment" class="mobile-payment binance-payment" hidden>
+      <fieldset id="binance-payment" class="mobile-payment binance-payment" hidden disabled>
         <legend>Binance Pay</legend>
         <div class="payment-data">
           <div><span>Pay ID</span><strong id="binance-pay-id">1281593650</strong>
             <button type="button" id="copy-binance-pay" class="ghost payment-copy" aria-label="Copiar Binance Pay ID">Copiar</button></div>
         </div>
         <p class="payment-feedback" id="binance-feedback" role="status">Envía el comprobante por WhatsApp después de pagar.</p>
+        <div id="binance-reader" class="receipt-reader">
+          <h3>Comprobante de Binance Pay</h3>
+          <label>Subir captura
+            <input name="binanceReceipt" type="file" accept="image/jpeg,image/png,image/webp">
+          </label>
+          <label>ID de orden
+            <input name="binanceOrder" inputmode="numeric" maxlength="30" pattern="[0-9]{10,30}" autocomplete="off" placeholder="Se completa al leer la captura">
+          </label>
+          <p id="binance-reader-status" class="payment-feedback" role="status"></p>
+        </div>
       </fieldset>
     </div>
     <footer class="order-actions">
