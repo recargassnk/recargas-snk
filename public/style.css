@@ -91,13 +91,20 @@ dialog::backdrop{background:#000b}
 @media(max-width:480px){.rate-fields{align-items:start;flex-direction:column}}
 
 .category-card:is([data-category="free-fire"],[data-category="blood-strike"],[data-category="robux"],[data-category="streaming"])::before{
-  content:"";position:absolute;z-index:-2;top:0;left:50%;transform:translateX(-50%);
-  width:max(100%,208px);aspect-ratio:1;background-image:var(--cover-image);
-  background-size:cover;background-repeat:no-repeat;background-position:center top;
+  content:"";position:absolute;z-index:-2;top:10px;bottom:84px;left:50%;transform:translateX(-50%);
+  width:min(76%,154px);background-image:var(--cover-image);
+  background-size:contain;background-repeat:no-repeat;background-position:center;
 }
 .category-card:is([data-category="free-fire"],[data-category="blood-strike"],[data-category="robux"],[data-category="streaming"])::after{
   content:"";position:absolute;z-index:-1;inset:0;pointer-events:none;
-  background:linear-gradient(180deg,#09090c19 10%,#09090c38 43%,#09090ce8 83%,#09090cf5);
+  background:linear-gradient(180deg,transparent 50%,#09090cb8 82%,#09090cf0);
+}
+@media(max-width:420px){
+  .category-card:is([data-category="free-fire"],[data-category="blood-strike"],[data-category="robux"],[data-category="streaming"])::before{
+    top:8px;
+    bottom:80px;
+    width:min(78%,126px);
+  }
 }
 .category-card[data-category="free-fire"]{--cover-image:url("/portadas/free-fire.webp")}
 .category-card[data-category="blood-strike"]{--cover-image:url("/portadas/blood-strike.webp")}
