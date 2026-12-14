@@ -264,15 +264,27 @@ async function store() {
       const gold = product.game === "Blood Strike" &&
         /^(100|300|500|1\.000|2\.000|5\.000) Gold$/.exec(product.name);
       const goldCover = gold && !product.photo ? "/portadas/gold-" + gold[1].replace(".", "") + ".png" : null;
-      const cover = robux ? "/portadas/robux-dorado.png" : goldCover ? goldCover : product.photo ? photoURL(product) :
+      let freeFireCover = null;
+      if (product.game === "Free Fire" && !product.photo) {
+        const diamondPackage = /^([0-9.]+) diamantes$/i.exec(product.name);
+        if (diamondPackage) {
+          freeFireCover = "/portadas/ff-" + diamondPackage[1].replaceAll(".", "") + ".png";
+        } else if (product.name === "Membresía semanal") {
+          freeFireCover = "/portadas/ff-semanal.png";
+        } else if (product.name === "Membresía mensual") {
+          freeFireCover = "/portadas/ff-mensual.png";
+        }
+      }
+      const cover = robux ? "/portadas/robux-dorado.png" : goldCover || freeFireCover ||
+        (product.photo ? photoURL(product) :
         product.game === "Cuentas de streaming" && Object.hasOwn(streamingCovers, brand)
-          ? streamingCovers[brand] : null;
+          ? streamingCovers[brand] : null);
       const media = cover ? element("img", "", "card-media") :
         element("div", product.game, "card-media placeholder");
       if (cover) {
         media.src = cover;
-        media.alt = robux || goldCover ? "" : product.game;
-        if (goldCover) media.classList.add("gold-package-icon");
+        media.alt = robux || goldCover || freeFireCover ? "" : product.game;
+        if (goldCover || freeFireCover) media.classList.add("gold-package-icon");
         media.loading = "lazy";
       }
       const body = element("div", "", "card-body");
