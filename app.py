@@ -466,7 +466,7 @@ def route(env, start):
         if not logo.is_file():
             raise Error("Logo no encontrado.", "404 Not Found")
         return respond(start, "200 OK", logo.read_bytes(), "image/png")
-    cover = re.fullmatch(r"/portadas/(free-fire|blood-strike|robux|streaming|inicio|fondo-tienda)\.webp", path)
+    cover = re.fullmatch(r"/portadas/(free-fire|blood-strike|robux|streaming|inicio|fondo-tienda|netflix|disney|paramount)\.webp", path)
     if method == "GET" and cover:
         asset = ROOT / "public" / "portadas" / (cover[1] + ".webp")
         if not asset.is_file():
