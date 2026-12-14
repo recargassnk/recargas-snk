@@ -41,7 +41,11 @@
           <legend>Método de pago</legend>
           <div id="payment-methods" class="payment-methods"></div>
         </fieldset>
-        <label id="player-field">ID de jugador o usuario<input name="player" maxlength="80" autocomplete="off"></label>
+        <label id="player-field"><span id="player-label">ID de jugador o usuario</span><input name="player" maxlength="80" autocomplete="off"></label>
+        <div class="free-fire-verify" id="free-fire-verify" hidden>
+          <button class="ghost" id="verify-free-fire" type="button">Verificar ID</button>
+          <p id="free-fire-status" class="status" role="status"></p>
+        </div>
       </div>
       <fieldset id="mobile-payment" class="mobile-payment" hidden disabled>
         <legend>Pago Móvil</legend>
