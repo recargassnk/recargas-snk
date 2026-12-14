@@ -261,14 +261,18 @@ async function store() {
         "Paramount+": "/portadas/paramount.webp",
       };
       const brand = product.name.split(" · ", 1)[0];
-      const cover = robux ? "/portadas/robux-dorado.png" : product.photo ? photoURL(product) :
+      const gold = product.game === "Blood Strike" &&
+        /^(100|300|500|1\.000|2\.000|5\.000) Gold$/.exec(product.name);
+      const goldCover = gold && !product.photo ? "/portadas/gold-" + gold[1].replace(".", "") + ".png" : null;
+      const cover = robux ? "/portadas/robux-dorado.png" : goldCover ? goldCover : product.photo ? photoURL(product) :
         product.game === "Cuentas de streaming" && Object.hasOwn(streamingCovers, brand)
           ? streamingCovers[brand] : null;
       const media = cover ? element("img", "", "card-media") :
         element("div", product.game, "card-media placeholder");
       if (cover) {
         media.src = cover;
-        media.alt = robux ? "" : product.game;
+        media.alt = robux || goldCover ? "" : product.game;
+        if (goldCover) media.classList.add("gold-package-icon");
         media.loading = "lazy";
       }
       const body = element("div", "", "card-body");
