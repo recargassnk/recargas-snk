@@ -198,3 +198,6 @@ body[data-page="store"]::before{
 .receipt-reader p{grid-column:1/-1}
 .receipt-reader p:empty{display:none}
 @media(max-width:460px){.receipt-reader{grid-template-columns:1fr}}
+
+.binance-payment{border-color:#f0b90b66;background:#242010}
+.binance-payment legend{color:#f7cf4e}
