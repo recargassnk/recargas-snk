@@ -298,10 +298,10 @@ body[data-page="store"]::before{
   }
 }
 
-/* Cuatro paquetes de Free Fire por fila en teléfonos. */
+/* Tres paquetes de Free Fire por fila en teléfonos. */
 @media (max-width: 600px) {
   #products.free-fire-mobile-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 6px;
   }
 
