@@ -348,6 +348,27 @@ async function store() {
     });
     if (paymentFeedback) {
       order.elements.paymentAccount.addEventListener("change", updateAccount);
+      const copyAllPaymentDetails = button("Copiar todos los datos", "ghost payment-copy", async () => {
+        const bank = mobilePayment.querySelector(".payment-bank strong").textContent.trim();
+        const account = order.elements.paymentAccount.selectedOptions[0];
+        const total = paymentMethods.querySelector('input[value="ves"]:checked')?.dataset.total;
+        if (!account || !total) return;
+
+        const details = [
+          "Banco: " + bank,
+          "Cédula: " + account.dataset.identity,
+          "Teléfono: " + account.dataset.phone.replace(/-/g, ""),
+          "Monto: " + total,
+        ].join("\n");
+
+        try {
+          await navigator.clipboard.writeText(details);
+          status("payment-feedback", "Datos de Pago Móvil copiados.");
+        } catch {
+          status("payment-feedback", "No se pudo copiar todo. Usa los botones de cédula y teléfono.", true);
+        }
+      });
+      paymentFeedback.before(copyAllPaymentDetails);
       mobilePayment.querySelectorAll("[data-copy]").forEach((control) => {
         control.addEventListener("click", async () => {
           const copyingPhone = control.dataset.copy === "payment-phone";
