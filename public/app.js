@@ -44,69 +44,117 @@ async function api(path, method = "GET", body) {
   return result;
 }
 
+const sections = [
+  { id: "free-fire", name: "Free Fire", detail: "Diamantes y membresías", icon: "◆", games: ["Free Fire"] },
+  { id: "blood-strike", name: "Blood Strike", detail: "Gold y pases", icon: "ϟ", games: ["Blood Strike"] },
+  { id: "robux", name: "Robux", detail: "Por usuario y recarga interna", icon: "⬡",
+    games: ["Robux por usuario", "Robux · Recarga interna", "Roblox"] },
+  { id: "streaming", name: "Cuentas de streaming", detail: "Planes y suscripciones", icon: "▶",
+    games: ["Cuentas de streaming"] },
+];
+
 async function store() {
-  const filter = find("filter");
+  const categories = find("categories");
   const grid = find("products");
+  const title = find("catalog-title");
+  const back = find("catalog-back");
   const dialog = find("order-dialog");
   const order = find("order");
   let selected;
+
   status("store-status", "Cargando catálogo…");
   try {
     const data = await api("/api/catalog");
-    const games = [...new Set(data.products.map((product) => product.game))].sort();
-    filter.append(...games.map((game) => new Option(game, game)));
+    const extraGames = [...new Set(data.products.map((product) => product.game))]
+      .filter((game) => !sections.some((section) => section.games.includes(game)));
+    const groups = sections.concat(extraGames.map((game, index) => ({
+      id: "otros-" + index, name: game, detail: "Ver paquetes", icon: "＋", games: [game],
+    })));
+    categories.replaceChildren(...groups.map((group) => {
+      const card = element("a", "", "category-card");
+      card.href = "#catalogo/" + group.id;
+      card.dataset.category = group.id;
+      const icon = element("span", group.icon, "category-icon");
+      const arrow = element("span", "↗", "category-arrow");
+      icon.setAttribute("aria-hidden", "true");
+      arrow.setAttribute("aria-hidden", "true");
+      card.append(icon, element("h3", group.name), element("p", group.detail), arrow);
+      return card;
+    }));
 
-    function render() {
-      const visible = data.products.filter((product) => !filter.value || product.game === filter.value);
-      status("store-status", visible.length ? "" : "Aún no hay recargas disponibles.");
-      grid.replaceChildren(...visible.map((product) => {
-        const card = element("article", "", "card");
-        const media = product.photo ? element("img", "", "card-media") : element("div", product.game, "card-media placeholder");
-        if (product.photo) {
-          media.src = photoURL(product);
-          media.alt = product.game;
-          media.loading = "lazy";
-        }
-        const body = element("div", "", "card-body");
-        body.append(element("h3", product.name), element("p", product.game, "muted"));
-        if (product.description) body.append(element("p", product.description));
-        body.append(element("p", prices(product).join(" · "), "price"));
-        if (data.whatsapp) {
-          body.append(button("Pedir recarga ↗", "button", () => {
-            selected = product;
-            order.reset();
-            order.elements.currency.replaceChildren(...prices(product).map((item) => new Option(item, item)));
-            find("order-product").textContent = product.game + " · " + product.name;
-            dialog.showModal();
-          }));
-        } else {
-          body.append(element("small", "Pedidos por WhatsApp próximamente"));
-        }
-        card.append(media, body);
-        return card;
-      }));
+    let returningTo;
+    function render(focus = false) {
+      const group = groups.find((item) => location.hash === "#catalogo/" + item.id);
+      title.textContent = group?.name || "Catálogo";
+      categories.hidden = Boolean(group);
+      back.hidden = !group;
+      grid.hidden = !group;
+      const visible = group ? data.products.filter((product) => group.games.includes(product.game)) : [];
+      status("store-status", group && !visible.length ? "Aún no hay paquetes disponibles en esta categoría." : "");
+      grid.replaceChildren(...visible.map(renderProduct));
+      if (focus && group) {
+        returningTo = group.id;
+        title.focus({ preventScroll: true });
+        find("catalogo").scrollIntoView();
+      } else if (focus && returningTo) {
+        categories.querySelector('[data-category="' + returningTo + '"]')?.focus({ preventScroll: true });
+        find("catalogo").scrollIntoView();
+        returningTo = null;
+      }
     }
 
-    filter.addEventListener("change", render);
+    function renderProduct(product) {
+      const card = element("article", "", "card");
+      const media = product.photo ? element("img", "", "card-media") : element("div", product.game, "card-media placeholder");
+      if (product.photo) {
+        media.src = photoURL(product);
+        media.alt = product.game;
+        media.loading = "lazy";
+      }
+      const body = element("div", "", "card-body");
+      body.append(element("h3", product.name), element("p", product.game, "muted"));
+      if (product.description) body.append(element("p", product.description));
+      body.append(element("p", prices(product).join(" · "), "price"));
+      if (data.whatsapp) {
+        body.append(button(product.game === "Cuentas de streaming" ? "Pedir plan ↗" : "Pedir recarga ↗", "button", () => {
+          selected = product;
+          const streaming = product.game === "Cuentas de streaming";
+          order.reset();
+          find("player-field").hidden = streaming;
+          order.elements.player.required = !streaming;
+          order.elements.currency.replaceChildren(...prices(product).map((item) => new Option(item, item)));
+          find("order-product").textContent = product.game + " · " + product.name;
+          dialog.showModal();
+        }));
+      } else {
+        body.append(element("small", "Pedidos por WhatsApp próximamente"));
+      }
+      card.append(media, body);
+      return card;
+    }
+
+    window.addEventListener("hashchange", () => render(true));
     find("close-order").addEventListener("click", () => dialog.close());
     order.addEventListener("submit", (event) => {
       event.preventDefault();
+      const streaming = selected.game === "Cuentas de streaming";
       const player = order.elements.player.value.trim();
-      if (!player) {
+      if (!streaming && !player) {
         order.elements.player.focus();
         return;
       }
-      const message = [
-        "Hola, RECARGAS SNK. Quiero una recarga.",
-        "Juego: " + selected.game,
+      const details = [
+        streaming ? "Hola, RECARGAS SNK. Quiero un plan de streaming." : "Hola, RECARGAS SNK. Quiero una recarga.",
+        "Categoría: " + selected.game,
         "Paquete: " + selected.name,
         "Precio: " + order.elements.currency.value,
-        "ID o usuario: " + player,
-      ].join("\n");
+      ];
+      if (!streaming) details.push("ID o usuario: " + player);
+      const message = details.join("\n");
       window.open("https://wa.me/" + data.whatsapp + "?text=" + encodeURIComponent(message), "_blank", "noopener,noreferrer");
       dialog.close();
     });
-    render();
+    render(Boolean(location.hash.startsWith("#catalogo/")));
   } catch (error) {
     status("store-status", error.message, true);
   }
