@@ -173,6 +173,7 @@ async function admin() {
   const login = find("login");
   const editor = find("editor");
   const settings = find("settings");
+  const rateForm = find("rate-form");
   const preview = find("photo-preview");
   let editing = null;
   let previewURL;
@@ -195,7 +196,9 @@ async function admin() {
     showPreview(product?.photo ? photoURL(product) : null);
     if (!product) return;
     for (const key of ["name", "game", "description"]) editor.elements[key].value = product[key];
-    for (const key of ["usd", "ves"]) editor.elements[key].value = product[key] === null ? "" : (product[key] / 100).toFixed(2);
+    editor.elements.usd.value = product.usd === null ? "" : (product.usd / 100).toFixed(2);
+    const fixedBs = "vesOverride" in product ? product.vesOverride : product.ves;
+    editor.elements.ves.value = fixedBs == null ? "" : (fixedBs / 100).toFixed(2);
     editor.elements.active.checked = Boolean(product.active);
     editor.scrollIntoView({ block: "nearest" });
     editor.elements.name.focus({ preventScroll: true });
@@ -221,6 +224,7 @@ async function admin() {
       editor.elements.game.append(...data.games.map((game) => new Option(game, game)));
       settings.elements.whatsapp.value = data.whatsapp;
     }
+    if (rateForm && data.rate !== undefined) rateForm.elements.rate.value = (data.rate / 100).toFixed(2);
     find("product-count").textContent = data.products.length;
     const rows = data.products.map((product) => {
       const row = element("article", "", "admin-row");
@@ -290,6 +294,14 @@ async function admin() {
     await refresh();
     status("editor-status", "Producto guardado.");
   });
+
+  if (rateForm) {
+    submit(rateForm, "rate-status", async () => {
+      await api("/api/admin/rate", "POST", { rate: rateForm.elements.rate.value.trim() });
+      await refresh();
+      status("rate-status", "Tasa guardada. Precios automáticos actualizados.");
+    });
+  }
 
   submit(settings, "settings-status", async () => {
     const whatsapp = settings.elements.whatsapp.value.trim();
