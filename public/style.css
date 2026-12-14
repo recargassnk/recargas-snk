@@ -149,3 +149,9 @@ body[data-page="store"]::before{
 .footer-group strong{color:var(--lime);font-variant-numeric:tabular-nums}
 .footer-bottom{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-top:1px solid #ffffff1c;padding:14px 0;font-size:.82rem}
 @media(max-width:760px){.footer-columns{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 16px}}
+
+.group-invite{max-width:430px}
+.group-invite form{position:relative;padding-top:30px}
+.group-invite-close{position:absolute;top:0;right:0;padding:0 9px;font-size:1.25rem;line-height:1.4}
+.group-invite p{color:var(--muted)}
+.group-invite a,.group-invite button[value="continue"]{justify-self:stretch}
