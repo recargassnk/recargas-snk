@@ -155,3 +155,9 @@ body[data-page="store"]::before{
 .group-invite-close{position:absolute;top:0;right:0;padding:0 9px;font-size:1.25rem;line-height:1.4}
 .group-invite p{color:var(--muted)}
 .group-invite a,.group-invite button[value="continue"]{justify-self:stretch}
+
+.store-images-panel{margin-bottom:18px}
+.store-image-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) auto;gap:12px;align-items:start}
+.store-image-fields .button{margin-top:26px}
+.store-image-preview{display:block;width:min(100%,400px);height:152px;object-fit:contain;object-position:center;background:#101012;border:1px solid var(--line);border-radius:10px}
+@media(max-width:760px){.store-image-fields{grid-template-columns:1fr}.store-image-fields .button{margin-top:0}}
