@@ -14,7 +14,6 @@ import subprocess
 import time
 from contextlib import contextmanager
 from decimal import Decimal, InvalidOperation
-from functools import lru_cache
 from http.cookies import SimpleCookie
 from pathlib import Path
 from threading import BoundedSemaphore
@@ -22,6 +21,7 @@ from threading import BoundedSemaphore
 from PIL import Image, ImageOps, ImageStat, UnidentifiedImageError
 from socketserver import ThreadingMixIn
 from urllib.error import HTTPError
+from urllib.parse import urlencode, urlsplit, urlunsplit
 from urllib.request import Request, urlopen
 from wsgiref.simple_server import WSGIServer, make_server
 
@@ -32,7 +32,6 @@ DATA = Path(os.environ.get("SNK_DATA", ROOT / "data"))
 PASSWORD = os.environ.get("SNK_ADMIN_PASSWORD", "")
 SECURE = os.environ.get("SNK_SECURE_COOKIE") == "1"
 HOURS = 8
-HEXZ_API = "https://distribution.hexzrecargas.com/api/v1"
 FREE_FIRE_LOOKUP = BoundedSemaphore(2)
 FREE_FIRE_LOG = logging.getLogger("snk.free_fire")
 OCR_WORKER = BoundedSemaphore(1)
@@ -383,106 +382,63 @@ def catalog(db, admin):
     return result
 
 
-def hexz_call(path, api_key, body=None, limit=65_536):
-    request = Request(HEXZ_API + path, data=json.dumps(body).encode() if body is not None else None,
-                      headers={"Authorization": "Bearer " + api_key, "Content-Type": "application/json",
-                               "Accept": "application/json"})
-    with urlopen(request, timeout=9) as response:
-        return json.loads(response.read(limit))
-
-
-@lru_cache(maxsize=2)
-def hexz_free_fire_product(api_key, cache_window):
-    catalog = hexz_call("/catalog", api_key, limit=8_000_000)
-    if not isinstance(catalog, dict) or not isinstance(catalog.get("items"), list):
-        raise ValueError("catalog_format")
-    rows = catalog["items"]
-    products = [
-        item for item in rows
-        if isinstance(item, dict) and item.get("family_id") == "free-fire" and item.get("region") == "LATAM"
-        and item.get("status") == "active"
-        and ("recharge" in (item.get("section"), item.get("type")) or item.get("sku") == "FF-LATAM-110")
-        and item.get("target_fields") == ["player_id"] and isinstance(item.get("product_id"), str)
-        and item["product_id"]
-    ]
-    if not products:
-        raise ValueError("catalog_no_free_fire_latam")
-    return min(products, key=lambda item: item.get("sku") != "FF-LATAM-110")["product_id"]
-
-
 def verify_free_fire(uid):
     if not isinstance(uid, str) or not re.fullmatch(r"[0-9]{5,20}", uid):
         raise Error("Escribe un ID de Free Fire válido, solo números.")
     unavailable = Error("El verificador no está disponible ahora. Puedes confirmar el ID por WhatsApp.",
                         "503 Service Unavailable")
-    api_key = os.getenv("HEXZ_API_KEY", "").strip()
-    if not api_key:
-        FREE_FIRE_LOG.warning("Verificador Free Fire: falta configurar HEXZ_API_KEY")
-        raise unavailable
+
+    try:
+        endpoint = urlsplit(os.getenv("FREE_FIRE_WORKER_URL", "").strip())
+        if (
+            endpoint.scheme != "https" or not endpoint.hostname
+            or endpoint.username is not None or endpoint.password is not None
+            or endpoint.query or endpoint.fragment
+        ):
+            raise ValueError("URL del Worker no válida")
+        url = urlunsplit(endpoint._replace(query=urlencode({"uid": uid})))
+    except ValueError as error:
+        FREE_FIRE_LOG.warning("Verificador Free Fire: revisa FREE_FIRE_WORKER_URL")
+        raise unavailable from error
+
     if not FREE_FIRE_LOOKUP.acquire(blocking=False):
         raise unavailable
-    stage = "catálogo"
     try:
+        request = Request(url, headers={"Accept": "application/json"})
         try:
-            product_id = os.getenv("HEXZ_FF_PRODUCT_ID", "").strip() or hexz_free_fire_product(
-                api_key, int(time.monotonic()) // 3600
-            )
-            stage = "validación"
-            payload = hexz_call("/player/validate", api_key, {
-                "product_id": product_id, "target_payload": {"player_id": uid},
-            })
+            with urlopen(request, timeout=18) as response:
+                payload = json.loads(response.read(65_536))
         except HTTPError as error:
-            reason = "sin_detalle"
-            try:
-                details = json.loads(error.read(4096))
-                if isinstance(details, dict):
-                    failure = details.get("error")
-                    candidates = [details.get("code"), failure]
-                    if isinstance(failure, dict):
-                        candidates.append(failure.get("code"))
-                    for candidate in candidates:
-                        if candidate in ("insufficient_scope", "ip_not_allowed", "invalid_api_key"):
-                            reason = candidate
-                            break
-            except (OSError, ValueError):
-                pass
-
-            FREE_FIRE_LOG.warning(
-                "Verificador Free Fire: etapa=%s HTTP=%d motivo=%s",
-                stage, error.code, reason,
-            )
-            if error.code == 429:
-                raise Error("Hay muchas verificaciones. Espera un momento y vuelve a intentar.", "429 Too Many Requests") from error
-            raise unavailable from error
+            with error:
+                if error.code == 429:
+                    raise Error("Hay muchas verificaciones. Espera un momento y vuelve a intentar.",
+                                "429 Too Many Requests") from error
+                if error.code == 404:
+                    try:
+                        rejected = json.loads(error.read(65_536))
+                    except (OSError, ValueError):
+                        rejected = None
+                    if isinstance(rejected, dict) and rejected.get("status") == "invalid" and rejected.get("uid") == uid:
+                        raise Error("No se encontró ese ID para Free Fire LATAM. Revisa el número.",
+                                    "422 Unprocessable Content") from error
+                FREE_FIRE_LOG.warning("Verificador Free Fire: Cloudflare HTTP=%d", error.code)
+                raise unavailable from error
         except (OSError, ValueError) as error:
-            code = str(error) if type(error) is ValueError and str(error) in {"catalog_format", "catalog_no_free_fire_latam"} else type(error).__name__
-            FREE_FIRE_LOG.warning("Verificador Free Fire: etapa=%s causa=%s", stage, code)
+            FREE_FIRE_LOG.warning("Verificador Free Fire: Cloudflare causa=%s", type(error).__name__)
             raise unavailable from error
     finally:
         FREE_FIRE_LOOKUP.release()
 
-    if not isinstance(payload, dict) or payload.get("success") is not True:
-        FREE_FIRE_LOG.warning("Verificador Free Fire: respuesta de validación inesperada")
+    if (
+        not isinstance(payload, dict) or payload.get("success") is not True
+        or payload.get("status") != "valid" or payload.get("uid") != uid
+    ):
+        FREE_FIRE_LOG.warning("Verificador Free Fire: respuesta inesperada de Cloudflare")
         raise unavailable
-    state = payload.get("status")
-    reason = payload.get("reason")
-    if state == "invalid":
-        message = {
-            "wrong_region": "Esta cuenta pertenece a otra región.",
-            "invalid_format": "El formato del ID no es válido.",
-        }.get(reason, "No se encontró ese ID. Revisa el número.")
-        raise Error(message, "422 Unprocessable Content")
-    if state == "unverified" and reason in ("checking", "busy_try_again"):
-        delay = payload.get("retry_after")
-        return {"pendiente": True, "reintentarEn": max(1, min(15, delay)) if type(delay) is int else 3}
-    if state != "valid":
-        cause = reason if reason in ("not_supported", "could_not_check") else "sin_confirmar"
-        FREE_FIRE_LOG.warning("Verificador Free Fire: validación sin confirmar (%s)", cause)
+    nickname, region = payload.get("nickname"), payload.get("region")
+    if not isinstance(nickname, str) or not nickname.strip():
         raise unavailable
-    account = payload.get("player")
-    account = account if isinstance(account, dict) else {}
-    name, region = account.get("name"), account.get("region")
-    return {"id": uid, "nombre": name.strip()[:100] if isinstance(name, str) else "",
+    return {"id": uid, "nombre": nickname.strip()[:100],
             "region": region.strip()[:12] if isinstance(region, str) else ""}
 
 
