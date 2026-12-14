@@ -62,6 +62,15 @@ async function store() {
   const order = find("order");
   const mobilePayment = find("mobile-payment");
   const paymentFeedback = find("payment-feedback");
+  const receiptReader = find("receipt-reader");
+  let receiptRun = 0;
+
+  function resetReceipt() {
+    if (!receiptReader) return;
+    receiptRun++;
+    status("receipt-status");
+  }
+
 
   function updateAccount() {
     if (!paymentFeedback) return;
@@ -144,6 +153,7 @@ async function store() {
           selected = product;
           const streaming = product.game === "Cuentas de streaming";
           order.reset();
+          resetReceipt();
           find("player-field").hidden = streaming;
           order.elements.player.required = !streaming;
           const currencies = [];
@@ -164,7 +174,36 @@ async function store() {
 
     window.addEventListener("hashchange", () => render(true));
     find("close-order").addEventListener("click", () => dialog.close());
-    order.elements.currency.addEventListener("change", updatePayment);
+    order.elements.currency.addEventListener("change", () => {
+      updatePayment();
+      if (mobilePayment?.disabled) resetReceipt();
+    });
+    if (receiptReader) {
+      const { receipt, reference } = order.elements;
+      reference.addEventListener("input", resetReceipt);
+      receipt.addEventListener("change", async () => {
+        resetReceipt();
+        const currentRun = receiptRun;
+        const file = receipt.files[0];
+        if (!file) return;
+        reference.value = "";
+        if (file.size > 5 * 1024 * 1024) {
+          status("receipt-status", "El capture puede pesar hasta 5 MB.", true);
+          return;
+        }
+        status("receipt-status", "Leyendo referencia…");
+        try {
+          const image = await readFile(file);
+          if (currentRun !== receiptRun) return;
+          const result = await api("/api/leer-referencia", "POST", { image });
+          if (currentRun !== receiptRun) return;
+          reference.value = result.referencia;
+          status("receipt-status", "Referencia leída. Revísala antes de enviar.");
+        } catch (error) {
+          if (currentRun === receiptRun) status("receipt-status", error.message, true);
+        }
+      });
+    }
     if (paymentFeedback) {
       order.elements.paymentAccount.addEventListener("change", updateAccount);
       mobilePayment.querySelectorAll("[data-copy]").forEach((control) => {
@@ -197,6 +236,9 @@ async function store() {
       if (!streaming) details.push("ID o usuario: " + player);
       if (mobilePayment && !mobilePayment.disabled) {
         details.push("Método: Pago Móvil · Cuenta " + order.elements.paymentAccount.value);
+        const reference = order.elements.reference?.value.trim();
+        if (reference) details.push("Referencia: " + reference);
+
       }
       const message = details.join("\n");
       window.open("https://wa.me/" + data.whatsapp + "?text=" + encodeURIComponent(message), "_blank", "noopener,noreferrer");
