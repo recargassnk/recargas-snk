@@ -348,3 +348,69 @@ body[data-page="store"]::before{
     white-space: normal;
   }
 }
+
+#products.robux-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 12px;
+}
+
+.robux-card {
+  border-color: #d6ac4b40;
+  background: radial-gradient(ellipse at 50% 0, #b9933a1f, transparent 56%), var(--panel);
+  text-align: center;
+}
+
+.robux-card .card-media {
+  width: clamp(56px, 14vw, 92px);
+  aspect-ratio: 1;
+  height: auto;
+  object-fit: contain;
+  align-self: center;
+  margin: 12px auto 0;
+  background: transparent;
+}
+
+.robux-card .card-body {
+  min-width: 0;
+  gap: 6px;
+  padding: 10px;
+  overflow-wrap: anywhere;
+}
+
+.robux-card .card-body h3 {
+  font-size: clamp(.8rem, 2.8vw, 1.05rem);
+  line-height: 1.18;
+}
+
+.robux-card .card-body p {
+  font-size: clamp(.65rem, 2.35vw, .83rem);
+}
+
+.robux-card .card-body .price {
+  color: #ffe285;
+}
+
+.robux-card .card-body .button {
+  min-height: 44px;
+  padding: 6px 4px;
+  font-size: clamp(.68rem, 2.4vw, .85rem);
+  line-height: 1.15;
+  white-space: normal;
+}
+
+@media (max-width: 600px) {
+  #products.robux-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 7px;
+  }
+
+  .robux-card .card-body {
+    padding: 6px;
+  }
+}
+
+@media (max-width: 340px) {
+  #products.robux-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
