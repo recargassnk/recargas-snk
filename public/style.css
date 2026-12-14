@@ -188,3 +188,10 @@ body[data-page="store"]::before{
   .order-header,.order-content{padding-inline:13px}
   .order-fields{grid-template-columns:1fr}
 }
+
+.receipt-reader{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding-top:8px;border-top:1px solid var(--line)}
+.receipt-reader label,.receipt-reader input{font-size:.78rem}
+.receipt-reader input{padding:6px}
+.receipt-reader p{grid-column:1/-1}
+.receipt-reader p:empty{display:none}
+@media(max-width:460px){.receipt-reader{grid-template-columns:1fr}}
