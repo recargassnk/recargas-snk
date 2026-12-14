@@ -212,3 +212,7 @@ body[data-page="store"]::before{
 .method-choice span{display:grid;min-width:0}
 .method-choice strong{font-size:.82rem}
 .method-choice small{font-size:.75rem}
+
+.free-fire-verify{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.free-fire-verify .ghost{padding:6px 10px;font-size:.8rem;border-color:#dcff3d66}
+.free-fire-verify .status{font-size:.83rem}
