@@ -60,6 +60,14 @@ async function store() {
   const back = find("catalog-back");
   const dialog = find("order-dialog");
   const order = find("order");
+  const mobilePayment = find("mobile-payment");
+
+  function updatePayment() {
+    if (!mobilePayment) return;
+    const isBolivars = order.elements.currency.value === "ves";
+    mobilePayment.hidden = !isBolivars;
+    mobilePayment.disabled = !isBolivars;
+  }
   let selected;
 
   status("store-status", "Cargando catálogo…");
@@ -127,7 +135,11 @@ async function store() {
           order.reset();
           find("player-field").hidden = streaming;
           order.elements.player.required = !streaming;
-          order.elements.currency.replaceChildren(...prices(product).map((item) => new Option(item, item)));
+          const currencies = [];
+          if (product.ves !== null) currencies.push(new Option(price(product.ves, "Bs"), "ves"));
+          if (product.usd !== null) currencies.push(new Option(price(product.usd, "USDT"), "usd"));
+          order.elements.currency.replaceChildren(...currencies);
+          updatePayment();
           find("order-product").textContent = product.game + " · " + product.name;
           dialog.showModal();
         }));
@@ -140,6 +152,7 @@ async function store() {
 
     window.addEventListener("hashchange", () => render(true));
     find("close-order").addEventListener("click", () => dialog.close());
+    order.elements.currency.addEventListener("change", updatePayment);
     order.addEventListener("submit", (event) => {
       event.preventDefault();
       const streaming = selected.game === "Cuentas de streaming";
@@ -152,9 +165,12 @@ async function store() {
         streaming ? "Hola, RECARGAS SNK. Quiero un plan de streaming." : "Hola, RECARGAS SNK. Quiero una recarga.",
         "Categoría: " + selected.game,
         "Paquete: " + selected.name,
-        "Precio: " + order.elements.currency.value,
+        "Precio: " + order.elements.currency.selectedOptions[0].text,
       ];
       if (!streaming) details.push("ID o usuario: " + player);
+      if (mobilePayment && !mobilePayment.disabled) {
+        details.push("Método: Pago Móvil · Cuenta " + order.elements.paymentAccount.value);
+      }
       const message = details.join("\n");
       window.open("https://wa.me/" + data.whatsapp + "?text=" + encodeURIComponent(message), "_blank", "noopener,noreferrer");
       dialog.close();
