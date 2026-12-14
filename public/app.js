@@ -62,16 +62,15 @@ async function store() {
   const order = find("order");
   const mobilePayment = find("mobile-payment");
   const binancePayment = find("binance-payment");
+  const paymentMethods = find("payment-methods");
   const paymentFeedback = find("payment-feedback");
-  const receiptReader = find("receipt-reader");
-  let receiptRun = 0;
-
   function resetReceipt() {
-    if (!receiptReader) return;
-    receiptRun++;
-    status("receipt-status");
+    resetMobileReader?.();
+    resetBinanceReader?.();
   }
 
+  const resetMobileReader = setupReceiptReader(order, "receipt", "reference", "receipt-status", "/api/leer-referencia", "referencia");
+  const resetBinanceReader = setupReceiptReader(order, "binanceReceipt", "binanceOrder", "binance-reader-status", "/api/leer-orden-binance", "orden");
 
   function updateAccount() {
     if (!paymentFeedback) return;
@@ -83,9 +82,10 @@ async function store() {
 
 
   function updatePayment() {
-    const currency = order.elements.currency.value;
+    const currency = paymentMethods.querySelector(":checked")?.value;
     if (binancePayment) {
       binancePayment.hidden = currency !== "usd";
+      binancePayment.disabled = binancePayment.hidden;
       if (!binancePayment.hidden) status("binance-feedback", "Envía el comprobante por WhatsApp después de pagar.");
     }
     if (!mobilePayment) return;
@@ -162,10 +162,24 @@ async function store() {
           resetReceipt();
           find("player-field").hidden = streaming;
           order.elements.player.required = !streaming;
-          const currencies = [];
-          if (product.ves !== null) currencies.push(new Option(price(product.ves, "Bs"), "ves"));
-          if (product.usd !== null) currencies.push(new Option(price(product.usd, "USDT"), "usd"));
-          order.elements.currency.replaceChildren(...currencies);
+          const methods = [
+            { id: "ves", name: "Pago Móvil", amount: product.ves, unit: "Bs" },
+            { id: "usd", name: "Binance Pay", amount: product.usd, unit: "USDT" },
+          ].filter((method) => method.amount !== null);
+          paymentMethods.replaceChildren(...methods.map((method, index) => {
+            const label = element("label", "", "method-choice");
+            const input = element("input");
+            input.type = "radio";
+            input.name = "currency";
+            input.value = method.id;
+            input.required = true;
+            input.checked = index === 0;
+            input.dataset.total = price(method.amount, method.unit);
+            const caption = element("span");
+            caption.append(element("strong", method.name), element("small", input.dataset.total));
+            label.append(input, caption);
+            return label;
+          }));
           updatePayment();
           find("order-product").textContent = product.game + " · " + product.name;
           dialog.showModal();
@@ -180,36 +194,11 @@ async function store() {
 
     window.addEventListener("hashchange", () => render(true));
     find("close-order").addEventListener("click", () => dialog.close());
-    order.elements.currency.addEventListener("change", () => {
+    dialog.addEventListener("close", resetReceipt);
+    paymentMethods.addEventListener("change", () => {
       updatePayment();
-      if (mobilePayment?.disabled) resetReceipt();
+      resetReceipt();
     });
-    if (receiptReader) {
-      const { receipt, reference } = order.elements;
-      reference.addEventListener("input", resetReceipt);
-      receipt.addEventListener("change", async () => {
-        resetReceipt();
-        const currentRun = receiptRun;
-        const file = receipt.files[0];
-        if (!file) return;
-        reference.value = "";
-        if (file.size > 5 * 1024 * 1024) {
-          status("receipt-status", "El capture puede pesar hasta 5 MB.", true);
-          return;
-        }
-        status("receipt-status", "Leyendo referencia…");
-        try {
-          const image = await readFile(file);
-          if (currentRun !== receiptRun) return;
-          const result = await api("/api/leer-referencia", "POST", { image });
-          if (currentRun !== receiptRun) return;
-          reference.value = result.referencia;
-          status("receipt-status", "Referencia leída. Revísala antes de enviar.");
-        } catch (error) {
-          if (currentRun === receiptRun) status("receipt-status", error.message, true);
-        }
-      });
-    }
     if (paymentFeedback) {
       order.elements.paymentAccount.addEventListener("change", updateAccount);
       mobilePayment.querySelectorAll("[data-copy]").forEach((control) => {
@@ -247,7 +236,7 @@ async function store() {
         streaming ? "Hola, RECARGAS SNK. Quiero un plan de streaming." : "Hola, RECARGAS SNK. Quiero una recarga.",
         "Categoría: " + selected.game,
         "Paquete: " + selected.name,
-        "Precio: " + order.elements.currency.selectedOptions[0].text,
+        "Precio: " + paymentMethods.querySelector(":checked").dataset.total,
       ];
       if (!streaming) details.push("ID o usuario: " + player);
       if (mobilePayment && !mobilePayment.disabled) {
@@ -256,7 +245,11 @@ async function store() {
         if (reference) details.push("Referencia: " + reference);
 
       }
-      if (binancePayment && !binancePayment.hidden) details.push("Método: Binance Pay");
+      if (binancePayment && !binancePayment.hidden) {
+        details.push("Método: Binance Pay");
+        const orderId = order.elements.binanceOrder?.value.trim();
+        if (orderId) details.push("ID de orden: " + orderId);
+      }
       const message = details.join("\n");
       window.open("https://wa.me/" + data.whatsapp + "?text=" + encodeURIComponent(message), "_blank", "noopener,noreferrer");
       dialog.close();
@@ -265,6 +258,43 @@ async function store() {
   } catch (error) {
     status("store-status", error.message, true);
   }
+}
+
+function setupReceiptReader(form, fileName, valueName, feedback, endpoint, key) {
+  const capture = form.elements[fileName];
+  const field = form.elements[valueName];
+  if (!capture || !field) return;
+  let revision = 0;
+
+  function reset() {
+    revision++;
+    status(feedback);
+  }
+
+  field.addEventListener("input", reset);
+  capture.addEventListener("change", async () => {
+    reset();
+    const current = revision;
+    const file = capture.files[0];
+    if (!file) return;
+    field.value = "";
+    if (file.size > 5 * 1024 * 1024) {
+      status(feedback, "La captura puede pesar hasta 5 MB.", true);
+      return;
+    }
+    status(feedback, "Leyendo captura…");
+    try {
+      const image = await readFile(file);
+      if (current !== revision) return;
+      const result = await api(endpoint, "POST", { image });
+      if (current !== revision) return;
+      field.value = result[key];
+      status(feedback, "Número leído. Revísalo antes de enviar.");
+    } catch (error) {
+      if (current === revision) status(feedback, error.message, true);
+    }
+  });
+  return reset;
 }
 
 function readFile(file) {
