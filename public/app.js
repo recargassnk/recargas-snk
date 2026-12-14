@@ -127,13 +127,35 @@ async function store() {
   let lookupRevision = 0;
   let lookupTimer;
 
+  const verificationStatus = find("free-fire-status");
+
+  function showVerification(state = "", message = "", player = null) {
+    verificationStatus.dataset.state = state;
+    verificationStatus.replaceChildren();
+    verifyButton.textContent = state === "loading" ? "Verificando…" : "Verificar ID";
+
+    if (!state) return;
+
+    const icon = element("span", { loading: "", success: "✓", error: "!" }[state], "verification-icon");
+    icon.setAttribute("aria-hidden", "true");
+    const text = element("span", "", "verification-details");
+    text.append(element("strong", message, "verification-title"));
+    if (player) {
+      text.append(element("span", player.nombre, "verification-name"));
+      const region = player.region === "SAC" ? "SUR" : player.region;
+      const details = ["ID " + player.id, region && "Región " + region].filter(Boolean);
+      text.append(element("span", details.join(" · "), "verification-meta"));
+    }
+    verificationStatus.append(icon, text);
+  }
+
   function resetPlayerCheck() {
     clearTimeout(lookupTimer);
     lookupRevision++;
     verifiedPlayer = null;
     if (!verifyButton) return;
     verifyButton.disabled = false;
-    status("free-fire-status");
+    showVerification();
   }
 
   async function verifyPlayer() {
@@ -141,12 +163,12 @@ async function store() {
     if (freeFireCheck.hidden || verifyButton.disabled || verifiedPlayer?.id === uid) return;
     resetPlayerCheck();
     if (!/^[0-9]{5,20}$/.test(uid)) {
-      status("free-fire-status", "Ingresa un ID de Free Fire de 5 a 20 números.", true);
+      showVerification("error", "Ingresa un ID de Free Fire de 5 a 20 números.");
       return;
     }
     const current = lookupRevision;
     verifyButton.disabled = true;
-    status("free-fire-status", "Buscando jugador…");
+    showVerification("loading", "Buscando jugador…");
     try {
       let result;
       const deadline = Date.now() + 40000;
@@ -156,14 +178,14 @@ async function store() {
         if (!result.pendiente) break;
         const delay = result.reintentarEn * 1000;
         if (Date.now() + delay > deadline) throw new Error("La verificación está tardando. Vuelve a intentar.");
-        status("free-fire-status", "Verificando la cuenta…");
+        showVerification("loading", "Verificando la cuenta…");
         await new Promise((resolve) => setTimeout(resolve, delay));
         if (current !== lookupRevision || playerField.value.trim() !== uid) return;
       } while (result.pendiente);
       verifiedPlayer = result;
-      status("free-fire-status", result.nombre ? "Jugador verificado: " + result.nombre + (result.region ? " · " + (result.region === "SAC" ? "SUR" : result.region) : "") : "ID de Free Fire verificado.");
+      showVerification("success", "Jugador verificado", result);
     } catch (error) {
-      if (current === lookupRevision) status("free-fire-status", error.message, true);
+      if (current === lookupRevision) showVerification("error", error.message);
     } finally {
       if (current === lookupRevision) verifyButton.disabled = false;
     }
