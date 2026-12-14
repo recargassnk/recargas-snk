@@ -238,6 +238,8 @@ def route(env, start):
     if method == "GET" and cover:
         asset = ROOT / "public" / "portadas" / (cover[1] + ".webp")
         if not asset.is_file():
+            asset = ROOT / "public" / "public" / (cover[1] + ".webp")
+        if not asset.is_file():
             raise Error("Portada no encontrada.", "404 Not Found")
         return respond(start, "200 OK", asset.read_bytes(), "image/webp")
     if method == "GET" and path in static:
