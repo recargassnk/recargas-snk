@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="es">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Administración | RECARGAS SNK</title><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script></head>
+<body data-page="admin"><header class="shell top"><a class="brand" href="/"><span class="mark">S</span> RECARGAS <b>SNK</b></a><a href="/">Ver tienda ↗</a></header>
+<main class="shell admin">
+<section id="login-box" class="panel login" hidden><p class="eyebrow">RECARGAS SNK</p><h1>Panel admin</h1>
+<form id="login"><label>Contraseña<input type="password" name="password" required autocomplete="current-password"></label><button class="button">Entrar</button></form></section>
+<div id="dashboard" hidden>
+<div class="section-head admin-head"><div><p class="eyebrow">RECARGAS SNK</p><h1>Panel admin</h1></div><button id="logout" type="button" class="ghost">Cerrar sesión</button></div>
+<div class="admin-grid">
+<div class="admin-stack">
+<section class="panel"><h2 id="editor-title">Nuevo producto</h2>
+<form id="editor"><label>Nombre del paquete<input name="name" maxlength="100" required placeholder="110 diamantes"></label>
+<label>Categoría<select name="game" required></select></label>
+<label>Descripción<textarea name="description" maxlength="300" rows="3"></textarea></label>
+<div class="split"><label>Precio USDT<input name="usd" inputmode="decimal" placeholder="0,00"></label><label>Precio Bs<input name="ves" inputmode="decimal" placeholder="0,00"></label></div>
+<label>Foto del producto<input type="file" name="photo" accept="image/png,image/jpeg,image/webp"><small>JPG, PNG o WebP, hasta 5 MB</small></label>
+<img id="photo-preview" class="photo-preview" alt="Vista previa de la foto" hidden>
+<label id="remove-photo" class="check" hidden><input name="removeImage" type="checkbox"> Quitar foto actual</label>
+<label class="check"><input name="active" type="checkbox" checked> Visible en la tienda</label>
+<div class="actions"><button class="button">Guardar producto</button><button type="button" class="ghost" id="cancel-edit" hidden>Cancelar</button></div>
+<p id="editor-status" class="status" role="status"></p></form></section>
+<section class="panel"><h2>Pedidos por WhatsApp</h2><form id="settings"><label>Tu número con código de país<input name="whatsapp" maxlength="15" inputmode="numeric" placeholder="584XXXXXXXXX"><small>Solo dígitos</small></label><button class="button">Guardar número</button><p id="settings-status" class="status" role="status"></p></form></section>
+</div>
+<section class="panel"><div class="section-head"><h2>Productos</h2><span id="product-count"></span></div><div id="admin-products"></div></section>
+</div></div>
+<p id="admin-status" class="status" role="status"></p>
+</main></body></html>

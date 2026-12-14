@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="es">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RECARGAS SNK | Tienda gamer</title><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script></head>
+<body data-page="store">
+<header class="shell top"><a class="brand" href="/"><span class="mark">S</span> RECARGAS <b>SNK</b></a><a href="#catalogo">Catálogo</a></header>
+<main class="shell">
+<section class="hero"><div class="hero-copy"><p class="eyebrow">TIENDA GAMER</p><h1>Recarga.<br><em>Vuelve al juego.</em></h1><p>Elige tu paquete y haz tu pedido por WhatsApp.</p><a class="button" href="#catalogo">Ver recargas <span aria-hidden="true">↓</span></a></div><div class="hero-mark" aria-hidden="true">SNK</div></section>
+<section id="catalogo" class="catalog"><div class="section-head"><div><p class="eyebrow">RECARGAS SNK</p><h2>Catálogo</h2></div><label>Categoría<select id="filter"><option value="">Todos</option></select></label></div>
+<p id="store-status" role="status"></p>
+<div id="products" class="grid"></div></section>
+<dialog id="order-dialog"><form id="order"><div class="section-head"><h2 id="order-title">Haz tu pedido</h2><button type="button" id="close-order" class="ghost">Cerrar</button></div>
+<p id="order-product"></p><label>Moneda<select name="currency" required></select></label>
+<label>ID de jugador o nombre de usuario<input name="player" maxlength="80" required autocomplete="off"></label>
+<button class="button" type="submit">Abrir WhatsApp ↗</button></form></dialog>
+</main>
+<footer class="shell footer"><span>RECARGAS SNK</span><a href="/admin">Administración</a></footer>
+</body></html>
