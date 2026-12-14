@@ -236,6 +236,7 @@ async function store() {
       back.hidden = !group;
       grid.hidden = !group;
       grid.classList.toggle("free-fire-mobile-grid", group?.id === "free-fire");
+      grid.classList.toggle("robux-grid", group?.id === "robux");
       const visible = group ? data.products.filter((product) => group.games.includes(product.game)) : [];
       status("store-status", group && !visible.length ? "Aún no hay paquetes disponibles en esta categoría." : "");
       grid.replaceChildren(...visible.map(renderProduct));
@@ -252,20 +253,22 @@ async function store() {
 
     function renderProduct(product) {
       const card = element("article", "", "card");
+      const robux = groups.find((group) => group.id === "robux")?.games.includes(product.game);
+      if (robux) card.classList.add("robux-card");
       const streamingCovers = {
         "Netflix": "/portadas/netflix.webp",
         "Disney+": "/portadas/disney.webp",
         "Paramount+": "/portadas/paramount.webp",
       };
       const brand = product.name.split(" · ", 1)[0];
-      const cover = product.photo ? photoURL(product) :
+      const cover = robux ? "/portadas/robux-dorado.png" : product.photo ? photoURL(product) :
         product.game === "Cuentas de streaming" && Object.hasOwn(streamingCovers, brand)
           ? streamingCovers[brand] : null;
       const media = cover ? element("img", "", "card-media") :
         element("div", product.game, "card-media placeholder");
       if (cover) {
         media.src = cover;
-        media.alt = product.game;
+        media.alt = robux ? "" : product.game;
         media.loading = "lazy";
       }
       const body = element("div", "", "card-body");
