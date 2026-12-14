@@ -16,7 +16,7 @@ from http.cookies import SimpleCookie
 from pathlib import Path
 from threading import BoundedSemaphore
 
-from PIL import Image, ImageOps, UnidentifiedImageError
+from PIL import Image, ImageOps, ImageStat, UnidentifiedImageError
 from socketserver import ThreadingMixIn
 from wsgiref.simple_server import WSGIServer, make_server
 
@@ -34,10 +34,13 @@ REFERENCE_LABEL = re.compile(
     re.IGNORECASE,
 )
 ORDER_ID_LABEL = re.compile(
-    r"^\W*(?:id\s+(?:de\s+)?(?:la\s+)?orden|order\s+id)\b[. :#|—-]*",
+    r"^\W*(?:(?:[il]d|n[uú]mero|n[.°ºo]+|n\.2)\s*(?:de\s+)?(?:la\s+)?(?:orden|pedido)"
+    r"|order\s+(?:id|number|no\.?))\b[. :#|—-]*",
     re.IGNORECASE,
 )
-ORDER_ID_NUMBER = re.compile(r"([0-9]{10,30})(?:\s*[^\w\s]{1,3})?")
+ORDER_ID_NUMBER = re.compile(
+    r"([0-9]{10,30})(?:\s*(?:[^\w\s]{1,3}|copiar|copy))?", re.IGNORECASE
+)
 REFERENCE_NUMBER = re.compile(r"([0-9]{4,24})(?:\s*[^\w\s]{1,3})?")
 
 STORE_IMAGES = {
@@ -250,13 +253,25 @@ def process_receipt_number(value, label_pattern, number_pattern):
                 if source.width * source.height > 25_000_000:
                     raise Error("El capture es demasiado grande. Usa una imagen de hasta 25 megapíxeles.")
                 image = ImageOps.exif_transpose(source).convert("L")
-                image.thumbnail((1600, 1600), Image.Resampling.LANCZOS)
-                prepared = io.BytesIO()
-                image.save(prepared, format="PNG")
+                limit = 2100 if label_pattern is ORDER_ID_LABEL and image.width >= image.height else 1600
+                image.thumbnail((limit, limit), Image.Resampling.LANCZOS)
         except (UnidentifiedImageError, Image.DecompressionBombError, OSError, ValueError) as error:
             raise Error("No se pudo abrir el capture. Prueba con otra imagen.") from error
 
-        for mode in ("6", "11"):
+        passes = [("6", False), ("11", False)]
+        if label_pattern is ORDER_ID_LABEL:
+            passes.append(("11", True))
+        for mode, enhance in passes:
+            prepared = io.BytesIO()
+            scan = image
+            if enhance:
+                scan = ImageOps.autocontrast(image, cutoff=1)
+                if ImageStat.Stat(scan).median[0] < 100:
+                    scan = ImageOps.invert(scan)
+                if max(scan.size) < 1400:
+                    scale = 1400 / max(scan.size)
+                    scan = scan.resize(tuple(round(side * scale) for side in scan.size), Image.Resampling.LANCZOS)
+            scan.save(prepared, format="PNG")
             result = subprocess.run(
                 ["tesseract", "stdin", "stdout", "-l", "eng", "--psm", mode],
                 input=prepared.getvalue(), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
