@@ -43,7 +43,10 @@
       <fieldset id="mobile-payment" class="mobile-payment" hidden disabled>
         <legend>Pago Móvil</legend>
         <div class="payment-heading">
-          <strong>Banco Venezolano de Crédito</strong>
+          <div class="payment-bank">
+            <span>Banco destino</span>
+            <strong>Banco Venezolano de Crédito</strong>
+          </div>
           <label>Cuenta destino
             <select name="paymentAccount">
               <option value="1" data-identity="V-32182959" data-phone="0412-7270559">Cuenta 1</option>
@@ -59,7 +62,8 @@
         </div>
         <p id="payment-feedback" class="payment-feedback" role="status">Envía el comprobante por WhatsApp después de pagar.</p>
         <div id="receipt-reader" class="receipt-reader">
-          <label>Capture del Pago Móvil
+          <h3>Comprobante</h3>
+          <label>Subir captura
             <input name="receipt" type="file" accept="image/jpeg,image/png,image/webp">
           </label>
           <label>Referencia del pago
@@ -68,8 +72,10 @@
           <p id="receipt-status" class="payment-feedback" role="status"></p>
         </div>
       </fieldset>
-      <button class="button order-send" type="submit">Abrir WhatsApp ↗</button>
     </div>
+    <footer class="order-actions">
+      <button class="button order-send" type="submit">Abrir WhatsApp ↗</button>
+    </footer>
   </form>
 </dialog>
 </main>
