@@ -61,12 +61,23 @@ async function store() {
   const dialog = find("order-dialog");
   const order = find("order");
   const mobilePayment = find("mobile-payment");
+  const paymentFeedback = find("payment-feedback");
+
+  function updateAccount() {
+    if (!paymentFeedback) return;
+    const option = order.elements.paymentAccount.selectedOptions[0];
+    find("payment-identity").textContent = option.dataset.identity;
+    find("payment-phone").textContent = option.dataset.phone;
+    status("payment-feedback", "Envía el comprobante por WhatsApp después de pagar.");
+  }
+
 
   function updatePayment() {
     if (!mobilePayment) return;
     const isBolivars = order.elements.currency.value === "ves";
     mobilePayment.hidden = !isBolivars;
     mobilePayment.disabled = !isBolivars;
+    if (isBolivars) updateAccount();
   }
   let selected;
 
@@ -142,6 +153,7 @@ async function store() {
           updatePayment();
           find("order-product").textContent = product.game + " · " + product.name;
           dialog.showModal();
+          dialog.scrollTop = 0;
         }));
       } else {
         body.append(element("small", "Pedidos por WhatsApp próximamente"));
@@ -153,6 +165,21 @@ async function store() {
     window.addEventListener("hashchange", () => render(true));
     find("close-order").addEventListener("click", () => dialog.close());
     order.elements.currency.addEventListener("change", updatePayment);
+    if (paymentFeedback) {
+      order.elements.paymentAccount.addEventListener("change", updateAccount);
+      mobilePayment.querySelectorAll("[data-copy]").forEach((control) => {
+        control.addEventListener("click", async () => {
+          const copyingPhone = control.dataset.copy === "payment-phone";
+          const value = find(control.dataset.copy).textContent;
+          try {
+            await navigator.clipboard.writeText(copyingPhone ? value.replace(/-/g, "") : value);
+            status("payment-feedback", copyingPhone ? "Teléfono copiado." : "Cédula copiada.");
+          } catch {
+            status("payment-feedback", "Selecciona el dato y cópialo manualmente.", true);
+          }
+        });
+      });
+    }
     order.addEventListener("submit", (event) => {
       event.preventDefault();
       const streaming = selected.game === "Cuentas de streaming";
