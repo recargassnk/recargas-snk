@@ -5,6 +5,7 @@ import hashlib
 import hmac
 import io
 import json
+import logging
 import os
 import re
 import secrets
@@ -33,6 +34,7 @@ SECURE = os.environ.get("SNK_SECURE_COOKIE") == "1"
 HOURS = 8
 HEXZ_API = "https://distribution.hexzrecargas.com/api/v1"
 FREE_FIRE_LOOKUP = BoundedSemaphore(2)
+FREE_FIRE_LOG = logging.getLogger("snk.free_fire")
 OCR_WORKER = BoundedSemaphore(1)
 OCR_PENDING = BoundedSemaphore(2)
 REFERENCE_LABEL = re.compile(
@@ -392,16 +394,19 @@ def hexz_call(path, api_key, body=None, limit=65_536):
 @lru_cache(maxsize=2)
 def hexz_free_fire_product(api_key, cache_window):
     catalog = hexz_call("/catalog", api_key, limit=8_000_000)
-    rows = catalog.get("items", []) if isinstance(catalog, dict) else []
+    if not isinstance(catalog, dict) or not isinstance(catalog.get("items"), list):
+        raise ValueError("catalog_format")
+    rows = catalog["items"]
     products = [
         item for item in rows
         if isinstance(item, dict) and item.get("family_id") == "free-fire" and item.get("region") == "LATAM"
-        and item.get("status") == "active" and item.get("section") == "recharge"
+        and item.get("status") == "active"
+        and ("recharge" in (item.get("section"), item.get("type")) or item.get("sku") == "FF-LATAM-110")
         and item.get("target_fields") == ["player_id"] and isinstance(item.get("product_id"), str)
         and item["product_id"]
     ]
     if not products:
-        raise ValueError("Producto de verificación no disponible")
+        raise ValueError("catalog_no_free_fire_latam")
     return min(products, key=lambda item: item.get("sku") != "FF-LATAM-110")["product_id"]
 
 
@@ -411,26 +416,35 @@ def verify_free_fire(uid):
     unavailable = Error("El verificador no está disponible ahora. Puedes confirmar el ID por WhatsApp.",
                         "503 Service Unavailable")
     api_key = os.getenv("HEXZ_API_KEY", "").strip()
-    if not api_key or not FREE_FIRE_LOOKUP.acquire(blocking=False):
+    if not api_key:
+        FREE_FIRE_LOG.warning("Verificador Free Fire: falta configurar HEXZ_API_KEY")
         raise unavailable
+    if not FREE_FIRE_LOOKUP.acquire(blocking=False):
+        raise unavailable
+    stage = "catálogo"
     try:
         try:
             product_id = os.getenv("HEXZ_FF_PRODUCT_ID", "").strip() or hexz_free_fire_product(
                 api_key, int(time.monotonic()) // 3600
             )
+            stage = "validación"
             payload = hexz_call("/player/validate", api_key, {
                 "product_id": product_id, "target_payload": {"player_id": uid},
             })
         except HTTPError as error:
+            FREE_FIRE_LOG.warning("Verificador Free Fire: etapa=%s HTTP=%d", stage, error.code)
             if error.code == 429:
                 raise Error("Hay muchas verificaciones. Espera un momento y vuelve a intentar.", "429 Too Many Requests") from error
             raise unavailable from error
         except (OSError, ValueError) as error:
+            code = str(error) if type(error) is ValueError and str(error) in {"catalog_format", "catalog_no_free_fire_latam"} else type(error).__name__
+            FREE_FIRE_LOG.warning("Verificador Free Fire: etapa=%s causa=%s", stage, code)
             raise unavailable from error
     finally:
         FREE_FIRE_LOOKUP.release()
 
     if not isinstance(payload, dict) or payload.get("success") is not True:
+        FREE_FIRE_LOG.warning("Verificador Free Fire: respuesta de validación inesperada")
         raise unavailable
     state = payload.get("status")
     reason = payload.get("reason")
@@ -444,6 +458,8 @@ def verify_free_fire(uid):
         delay = payload.get("retry_after")
         return {"pendiente": True, "reintentarEn": max(1, min(15, delay)) if type(delay) is int else 3}
     if state != "valid":
+        cause = reason if reason in ("not_supported", "could_not_check") else "sin_confirmar"
+        FREE_FIRE_LOG.warning("Verificador Free Fire: validación sin confirmar (%s)", cause)
         raise unavailable
     account = payload.get("player")
     account = account if isinstance(account, dict) else {}
