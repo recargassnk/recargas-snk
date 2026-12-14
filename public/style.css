@@ -122,8 +122,21 @@ dialog::backdrop{background:#000b}
     #161910 url("/portadas/inicio.webp") center right / cover no-repeat;
 }
 .hero-home .hero-copy{padding:clamp(26px,6vw,72px)}
-.hero-home h1{font-size:clamp(2.35rem,7.5vw,6.35rem);line-height:.98;letter-spacing:-.065em}
-.hero-home h1 span{color:var(--lime)}
+.hero-home h1{
+  max-width:100%;
+  color:#fff4ed;
+  font-family:Impact,"Arial Narrow",system-ui,sans-serif;
+  font-size:clamp(2.25rem,7.2vw,5.25rem);
+  font-weight:900;
+  font-style:italic;
+  line-height:1;
+  letter-spacing:-.035em;
+  text-shadow:2px 3px 0 #200b0b,0 4px 18px #000c;
+}
+.hero-home h1 span{
+  color:#ff655a;
+  text-shadow:2px 3px 0 #450d0e,0 4px 18px #000c;
+}
 .hero-home p{font-size:clamp(1rem,2vw,1.34rem)}
 @media(max-width:600px){
   .hero-home{
