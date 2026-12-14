@@ -1,5 +1,6 @@
 import base64
 import binascii
+import csv
 import hashlib
 import hmac
 import io
@@ -229,6 +230,41 @@ def receipt_numbers(transcript, label_pattern, number_pattern):
     return references
 
 
+def binance_order_on_same_row(transcript):
+    """Match an order label to a numeric word on its visual row."""
+    lines = {}
+    for record in csv.DictReader(io.StringIO(transcript), delimiter="\t"):
+        word = (record.get("text") or "").strip()
+        if record.get("level") != "5" or not word:
+            continue
+        key = tuple(record[name] for name in ("page_num", "block_num", "par_num", "line_num"))
+        left, top, width, height = (int(record[name]) for name in ("left", "top", "width", "height"))
+        lines.setdefault(key, []).append((left, top, width, height, word))
+
+    order_ids = set()
+    for key, words in lines.items():
+        words.sort()
+        prefix = []
+        for left, top, width, height, word in words[:6]:
+            prefix.append(word)
+            if not ORDER_ID_LABEL.fullmatch(" ".join(prefix)):
+                continue
+            center = top + height / 2
+            edge = left + width
+            for other_key, other_words in lines.items():
+                if key[0] != other_key[0]:
+                    continue
+                for number_left, number_top, _, number_height, candidate in other_words:
+                    number_center = number_top + number_height / 2
+                    if number_left < edge or abs(number_center - center) > max(height, number_height) * .55:
+                        continue
+                    match = ORDER_ID_NUMBER.fullmatch(candidate)
+                    if match:
+                        order_ids.add(match[1])
+            break
+    return order_ids
+
+
 def read_receipt_number(value, label_pattern, number_pattern):
     busy = Error("El lector está ocupado. Puedes reintentar o escribir el número.",
                  "503 Service Unavailable", "ocr_busy")
@@ -272,14 +308,17 @@ def process_receipt_number(value, label_pattern, number_pattern):
                     scale = 1400 / max(scan.size)
                     scan = scan.resize(tuple(round(side * scale) for side in scan.size), Image.Resampling.LANCZOS)
             scan.save(prepared, format="PNG")
+            command = ["tesseract", "stdin", "stdout", "-l", "eng", "--psm", mode]
+            if enhance:
+                command.append("tsv")
             result = subprocess.run(
-                ["tesseract", "stdin", "stdout", "-l", "eng", "--psm", mode],
+                command,
                 input=prepared.getvalue(), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                 timeout=6, check=True, env={**os.environ, "OMP_THREAD_LIMIT": "1"},
             )
-            references = receipt_numbers(
-                result.stdout.decode("utf-8", errors="replace"), label_pattern, number_pattern
-            )
+            transcript = result.stdout.decode("utf-8", errors="replace")
+            references = (binance_order_on_same_row(transcript) if enhance else
+                          receipt_numbers(transcript, label_pattern, number_pattern))
             if len(references) == 1:
                 return references.pop()
             if len(references) > 1:
