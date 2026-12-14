@@ -65,6 +65,11 @@ async function store() {
   status("store-status", "Cargando catálogo…");
   try {
     const data = await api("/api/catalog");
+    const supportLink = find("footer-whatsapp");
+    if (supportLink && data.whatsapp) {
+      supportLink.href = "https://wa.me/" + data.whatsapp;
+      supportLink.hidden = false;
+    }
     const extraGames = [...new Set(data.products.map((product) => product.game))]
       .filter((game) => !sections.some((section) => section.games.includes(game)));
     const groups = sections.concat(extraGames.map((game, index) => ({
