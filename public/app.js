@@ -94,6 +94,46 @@ async function store() {
     mobilePayment.disabled = !isBolivars;
     if (isBolivars) updateAccount();
   }
+  const freeFireCheck = find("free-fire-verify");
+  const verifyButton = find("verify-free-fire");
+  const playerField = order.elements.player;
+  let verifiedPlayer;
+  let lookupRevision = 0;
+
+  function resetPlayerCheck() {
+    lookupRevision++;
+    verifiedPlayer = null;
+    if (!verifyButton) return;
+    verifyButton.disabled = false;
+    status("free-fire-status");
+  }
+
+  if (verifyButton) {
+    playerField.addEventListener("input", resetPlayerCheck);
+    dialog.addEventListener("close", resetPlayerCheck);
+    verifyButton.addEventListener("click", async () => {
+      const uid = playerField.value.trim();
+      resetPlayerCheck();
+      if (!/^[0-9]{5,20}$/.test(uid)) {
+        status("free-fire-status", "Ingresa un ID de Free Fire de 5 a 20 números.", true);
+        playerField.focus();
+        return;
+      }
+      const current = lookupRevision;
+      verifyButton.disabled = true;
+      status("free-fire-status", "Buscando jugador…");
+      try {
+        const result = await api("/api/free-fire/verificar-id", "POST", { uid });
+        if (current !== lookupRevision) return;
+        verifiedPlayer = result;
+        status("free-fire-status", "Jugador verificado: " + result.nombre + (result.region ? " · " + result.region : ""));
+      } catch (error) {
+        if (current === lookupRevision) status("free-fire-status", error.message, true);
+      } finally {
+        if (current === lookupRevision) verifyButton.disabled = false;
+      }
+    });
+  }
   let selected;
 
   status("store-status", "Cargando catálogo…");
@@ -162,6 +202,16 @@ async function store() {
           resetReceipt();
           find("player-field").hidden = streaming;
           order.elements.player.required = !streaming;
+          resetPlayerCheck();
+          if (freeFireCheck) {
+            const freeFire = product.game === "Free Fire";
+            freeFireCheck.hidden = !freeFire;
+            find("player-label").textContent = freeFire ? "ID de Free Fire" : "ID de jugador o usuario";
+            playerField.inputMode = freeFire ? "numeric" : "text";
+            playerField.maxLength = freeFire ? 20 : 80;
+            playerField.pattern = freeFire ? "[0-9]{5,20}" : "";
+            if (!freeFire) playerField.removeAttribute("pattern");
+          }
           const methods = [
             { id: "ves", name: "Pago Móvil", amount: product.ves, unit: "Bs" },
             { id: "usd", name: "Binance Pay", amount: product.usd, unit: "USDT" },
@@ -239,6 +289,9 @@ async function store() {
         "Precio: " + paymentMethods.querySelector(":checked").dataset.total,
       ];
       if (!streaming) details.push("ID o usuario: " + player);
+      if (selected.game === "Free Fire" && verifiedPlayer?.id === player) {
+        details.push("Jugador: " + verifiedPlayer.nombre);
+      }
       if (mobilePayment && !mobilePayment.disabled) {
         details.push("Método: Pago Móvil · Cuenta " + order.elements.paymentAccount.value);
         const reference = order.elements.reference?.value.trim();
