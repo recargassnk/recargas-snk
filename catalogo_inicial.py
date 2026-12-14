@@ -70,6 +70,9 @@ BLOOD_STRIKE = (
 STREAMING = (
     ("Netflix · 1 perfil", "", 410),
     ("Netflix · Cuenta completa", "", 1612),
+    ("Disney+ · Cuenta completa", "", 1500),
+    ("Disney+ · Pantalla individual", "", 380),
+    ("Paramount+", "", 380),
 )
 
 
