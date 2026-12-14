@@ -107,3 +107,22 @@ dialog::backdrop{background:#000b}
 .category-card[data-category="blood-strike"] .category-icon,
 .category-card[data-category="robux"] .category-icon,
 .category-card[data-category="streaming"] .category-icon{visibility:hidden}
+
+.hero-home{
+  min-height:clamp(330px,43vw,475px);
+  background:
+    linear-gradient(90deg,#0c0e0bf5 0%,#0c0e0be6 24%,#0c0e0b6c 56%,#0c0e0b14 100%),
+    #161910 url("/portadas/inicio.webp") center right / cover no-repeat;
+}
+.hero-home .hero-copy{padding:clamp(26px,6vw,72px)}
+.hero-home h1{font-size:clamp(2.35rem,7.5vw,6.35rem);line-height:.98;letter-spacing:-.065em}
+.hero-home h1 span{color:var(--lime)}
+.hero-home p{font-size:clamp(1rem,2vw,1.34rem)}
+@media(max-width:600px){
+  .hero-home{
+    align-items:end;
+    background:
+      linear-gradient(0deg,#0c0e0bfd 0%,#0c0e0be8 28%,#0c0e0b3d 72%),
+      #161910 url("/portadas/inicio.webp") 77% center / cover no-repeat;
+  }
+}
