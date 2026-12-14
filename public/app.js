@@ -122,10 +122,20 @@ async function store() {
     verifyButton.disabled = true;
     status("free-fire-status", "Buscando jugador…");
     try {
-      const result = await api("/api/free-fire/verificar-id", "POST", { uid });
-      if (current !== lookupRevision || playerField.value.trim() !== uid) return;
+      let result;
+      const deadline = Date.now() + 40000;
+      do {
+        result = await api("/api/free-fire/verificar-id", "POST", { uid });
+        if (current !== lookupRevision || playerField.value.trim() !== uid) return;
+        if (!result.pendiente) break;
+        const delay = result.reintentarEn * 1000;
+        if (Date.now() + delay > deadline) throw new Error("La verificación está tardando. Vuelve a intentar.");
+        status("free-fire-status", "Verificando la cuenta…");
+        await new Promise((resolve) => setTimeout(resolve, delay));
+        if (current !== lookupRevision || playerField.value.trim() !== uid) return;
+      } while (result.pendiente);
       verifiedPlayer = result;
-      status("free-fire-status", result.nombre ? "Jugador verificado: " + result.nombre : "ID de Free Fire verificado.");
+      status("free-fire-status", result.nombre ? "Jugador verificado: " + result.nombre + (result.region ? " · " + (result.region === "SAC" ? "SUR" : result.region) : "") : "ID de Free Fire verificado.");
     } catch (error) {
       if (current === lookupRevision) status("free-fire-status", error.message, true);
     } finally {
