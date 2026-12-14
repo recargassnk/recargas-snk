@@ -39,7 +39,7 @@ async function api(path, method = "GET", body) {
   });
   const result = await response.json();
   if (!response.ok) {
-    throw Object.assign(new Error(result.error || "Ocurrió un error."), { status: response.status });
+    throw Object.assign(new Error(result.error || "Ocurrió un error."), { status: response.status, code: result.code });
   }
   return result;
 }
@@ -260,6 +260,19 @@ async function store() {
   }
 }
 
+async function scanReceipt(endpoint, image, isCurrent, feedback) {
+  for (let attempt = 0; attempt < 3 && isCurrent(); attempt++) {
+    try {
+      return await api(endpoint, "POST", { image });
+    } catch (error) {
+      if (error.code !== "ocr_busy" || attempt === 2) throw error;
+      if (!isCurrent()) return;
+      status(feedback, "Esperando turno para leer la captura…");
+      await new Promise((resolve) => setTimeout(resolve, 1200 * (attempt + 1) + Math.random() * 350));
+    }
+  }
+}
+
 function setupReceiptReader(form, fileName, valueName, feedback, endpoint, key) {
   const capture = form.elements[fileName];
   const field = form.elements[valueName];
@@ -286,12 +299,15 @@ function setupReceiptReader(form, fileName, valueName, feedback, endpoint, key) 
     try {
       const image = await readFile(file);
       if (current !== revision) return;
-      const result = await api(endpoint, "POST", { image });
-      if (current !== revision) return;
+      const result = await scanReceipt(endpoint, image, () => current === revision, feedback);
+      if (!result || current !== revision) return;
       field.value = result[key];
       status(feedback, "Número leído. Revísalo antes de enviar.");
     } catch (error) {
-      if (current === revision) status(feedback, error.message, true);
+      if (current === revision) {
+        capture.value = "";
+        status(feedback, error.message, true);
+      }
     }
   });
   return reset;
