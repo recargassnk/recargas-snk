@@ -13,6 +13,22 @@
 <form id="rate-form"><div class="rate-fields"><label>Bolívares por 1 USDT<input name="rate" inputmode="decimal" placeholder="1120,00" required></label><button class="button">Guardar tasa</button></div>
 <small>Se aplica a los productos que tienen precio en USDT y dejan vacío el precio fijo en Bs.</small>
 <p id="rate-status" class="status" role="status"></p></form></section>
+<section class="panel store-images-panel" aria-labelledby="store-images-title">
+<h2 id="store-images-title">Imágenes de la tienda</h2>
+<form id="store-image-form">
+<div class="store-image-fields">
+<label>Imagen que quieres cambiar
+<select name="slot">
+<option value="logo">Logo del encabezado</option>
+<option value="portada">Portada principal</option>
+<option value="fondo">Fondo general de la tienda</option>
+</select></label>
+<label>Nueva imagen<input name="photo" type="file" accept="image/png,image/jpeg,image/webp" required><small>JPG, PNG o WebP, hasta 5 MB</small></label>
+<button class="button">Guardar imagen</button>
+</div>
+<img id="store-image-preview" class="store-image-preview" alt="Vista previa de la imagen seleccionada">
+<p id="store-image-status" class="status" role="status"></p>
+</form></section>
 <div class="admin-grid">
 <div class="admin-stack">
 <section class="panel"><h2 id="editor-title">Nuevo producto</h2>
