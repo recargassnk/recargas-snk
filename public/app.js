@@ -235,6 +235,7 @@ async function store() {
       categories.hidden = Boolean(group);
       back.hidden = !group;
       grid.hidden = !group;
+      grid.classList.toggle("free-fire-mobile-grid", group?.id === "free-fire");
       const visible = group ? data.products.filter((product) => group.games.includes(product.game)) : [];
       status("store-status", group && !visible.length ? "Aún no hay paquetes disponibles en esta categoría." : "");
       grid.replaceChildren(...visible.map(renderProduct));
