@@ -8,13 +8,18 @@
 <form id="login"><label>Contraseña<input type="password" name="password" required autocomplete="current-password"></label><button class="button">Entrar</button></form></section>
 <div id="dashboard" hidden>
 <div class="section-head admin-head"><div><p class="eyebrow">RECARGAS SNK</p><h1>Panel admin</h1></div><button id="logout" type="button" class="ghost">Cerrar sesión</button></div>
+<section class="panel rate-panel" aria-labelledby="rate-title">
+<h2 id="rate-title">Tasa Binance</h2>
+<form id="rate-form"><div class="rate-fields"><label>Bolívares por 1 USDT<input name="rate" inputmode="decimal" placeholder="1120,00" required></label><button class="button">Guardar tasa</button></div>
+<small>Se aplica a los productos que tienen precio en USDT y dejan vacío el precio fijo en Bs.</small>
+<p id="rate-status" class="status" role="status"></p></form></section>
 <div class="admin-grid">
 <div class="admin-stack">
 <section class="panel"><h2 id="editor-title">Nuevo producto</h2>
 <form id="editor"><label>Nombre del paquete<input name="name" maxlength="100" required placeholder="110 diamantes"></label>
 <label>Categoría<select name="game" required></select></label>
 <label>Descripción<textarea name="description" maxlength="300" rows="3"></textarea></label>
-<div class="split"><label>Precio USDT<input name="usd" inputmode="decimal" placeholder="0,00"></label><label>Precio Bs<input name="ves" inputmode="decimal" placeholder="0,00"></label></div>
+<div class="split"><label>Precio USDT<input name="usd" inputmode="decimal" placeholder="0,00"></label><label>Precio fijo en Bs<input name="ves" inputmode="decimal" placeholder="Automático"></label></div>
 <label>Foto del producto<input type="file" name="photo" accept="image/png,image/jpeg,image/webp"><small>JPG, PNG o WebP, hasta 5 MB</small></label>
 <img id="photo-preview" class="photo-preview" alt="Vista previa de la foto" hidden>
 <label id="remove-photo" class="check" hidden><input name="removeImage" type="checkbox"> Quitar foto actual</label>
