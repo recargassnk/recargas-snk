@@ -297,3 +297,54 @@ body[data-page="store"]::before{
     animation: none !important;
   }
 }
+
+/* Cuatro paquetes de Free Fire por fila en teléfonos. */
+@media (max-width: 600px) {
+  #products.free-fire-mobile-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .free-fire-mobile-grid .card {
+    min-width: 0;
+    border-radius: 9px;
+  }
+
+  .free-fire-mobile-grid .card-media {
+    aspect-ratio: 4 / 3;
+  }
+
+  .free-fire-mobile-grid .placeholder {
+    font-size: clamp(.65rem, 2.45vw, .9rem);
+  }
+
+  .free-fire-mobile-grid .card-body {
+    gap: 5px;
+    padding: 6px;
+    overflow-wrap: anywhere;
+  }
+
+  .free-fire-mobile-grid .card-body h3 {
+    font-size: clamp(.66rem, 2.65vw, .9rem);
+    line-height: 1.14;
+  }
+
+  .free-fire-mobile-grid .card-body p {
+    font-size: clamp(.61rem, 2.4vw, .8rem);
+    line-height: 1.2;
+  }
+
+  .free-fire-mobile-grid .card-body .muted {
+    display: none;
+  }
+
+  .free-fire-mobile-grid .card-body .button {
+    min-height: 44px;
+    padding: 5px 2px;
+    border-radius: 6px;
+    font-size: clamp(.62rem, 2.45vw, .78rem);
+    line-height: 1.1;
+    text-align: center;
+    white-space: normal;
+  }
+}
