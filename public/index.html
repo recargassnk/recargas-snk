@@ -58,6 +58,15 @@
             <button type="button" class="ghost payment-copy" data-copy="payment-phone" aria-label="Copiar teléfono">Copiar</button></div>
         </div>
         <p id="payment-feedback" class="payment-feedback" role="status">Envía el comprobante por WhatsApp después de pagar.</p>
+        <div id="receipt-reader" class="receipt-reader">
+          <label>Capture del Pago Móvil
+            <input name="receipt" type="file" accept="image/jpeg,image/png,image/webp">
+          </label>
+          <label>Referencia del pago
+            <input name="reference" inputmode="numeric" maxlength="24" pattern="[0-9]{4,24}" autocomplete="off" placeholder="Se completa al leer el capture">
+          </label>
+          <p id="receipt-status" class="payment-feedback" role="status"></p>
+        </div>
       </fieldset>
       <button class="button order-send" type="submit">Abrir WhatsApp ↗</button>
     </div>
