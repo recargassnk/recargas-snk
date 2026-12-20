@@ -1,6 +1,6 @@
 """Catálogo inicial de RECARGAS SNK, con precios expresados en céntimos."""
 
-TASA_BS = 1120
+TASA_BS = 1150
 ROBUX_USUARIO = "Robux por usuario"
 ROBUX_INTERNA = "Robux · Recarga interna"
 
