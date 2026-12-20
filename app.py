@@ -40,6 +40,10 @@ REFERENCE_LABEL = re.compile(
     r"^\W*(?:(?:n[uú]mero|n[°ºo]\.?)\s*(?:de\s+)?)?referencia\b[. :#|—-]*",
     re.IGNORECASE,
 )
+PAYMENT_ROW_LABEL = re.compile(
+    REFERENCE_LABEL.pattern + r"|^\W*(?:(?:n[uú]mero|n[°ºo]\.?)\s*(?:de\s+)?)?operaci[oó]n\b[. :#|—-]*",
+    re.IGNORECASE,
+)
 ORDER_ID_LABEL = re.compile(
     r"^\W*(?:(?:[il]d|n[uú]mero|n[.°ºo]+|n\.2)\s*(?:de\s+)?(?:la\s+)?(?:orden|pedido)"
     r"|order\s+(?:id|number|no\.?))\b[. :#|—-]*",
@@ -236,8 +240,8 @@ def receipt_numbers(transcript, label_pattern, number_pattern):
     return references
 
 
-def binance_order_on_same_row(transcript):
-    """Match an order label to a numeric word on its visual row."""
+def receipt_number_on_same_row(transcript, label_pattern, number_pattern):
+    """Match a receipt label to a numeric word on its visual row."""
     lines = {}
     for record in csv.DictReader(io.StringIO(transcript), delimiter="\t"):
         word = (record.get("text") or "").strip()
@@ -247,13 +251,13 @@ def binance_order_on_same_row(transcript):
         left, top, width, height = (int(record[name]) for name in ("left", "top", "width", "height"))
         lines.setdefault(key, []).append((left, top, width, height, word))
 
-    order_ids = set()
+    numbers = set()
     for key, words in lines.items():
         words.sort()
         prefix = []
         for left, top, width, height, word in words[:6]:
             prefix.append(word)
-            if not ORDER_ID_LABEL.fullmatch(" ".join(prefix)):
+            if not label_pattern.fullmatch(" ".join(prefix)):
                 continue
             center = top + height / 2
             edge = left + width
@@ -264,11 +268,11 @@ def binance_order_on_same_row(transcript):
                     number_center = number_top + number_height / 2
                     if number_left < edge or abs(number_center - center) > max(height, number_height) * .55:
                         continue
-                    match = ORDER_ID_NUMBER.fullmatch(candidate)
+                    match = number_pattern.fullmatch(candidate)
                     if match:
-                        order_ids.add(match[1])
+                        numbers.add(match[1])
             break
-    return order_ids
+    return numbers
 
 
 def read_receipt_number(value, label_pattern, number_pattern):
@@ -300,10 +304,12 @@ def process_receipt_number(value, label_pattern, number_pattern):
         except (UnidentifiedImageError, Image.DecompressionBombError, OSError, ValueError) as error:
             raise Error("No se pudo abrir el capture. Prueba con otra imagen.") from error
 
-        passes = [("6", False), ("11", False)]
-        if label_pattern is ORDER_ID_LABEL:
-            passes.append(("11", True))
-        for mode, enhance in passes:
+        passes = [("6", False, False), ("11", False, False)]
+        if label_pattern is REFERENCE_LABEL:
+            passes.append(("11", False, True))
+        passes.append(("11", True, True))
+        row_label = PAYMENT_ROW_LABEL if label_pattern is REFERENCE_LABEL else label_pattern
+        for mode, enhance, use_positions in passes:
             prepared = io.BytesIO()
             scan = image
             if enhance:
@@ -315,7 +321,7 @@ def process_receipt_number(value, label_pattern, number_pattern):
                     scan = scan.resize(tuple(round(side * scale) for side in scan.size), Image.Resampling.LANCZOS)
             scan.save(prepared, format="PNG")
             command = ["tesseract", "stdin", "stdout", "-l", "eng", "--psm", mode]
-            if enhance:
+            if use_positions:
                 command.append("tsv")
             result = subprocess.run(
                 command,
@@ -323,7 +329,7 @@ def process_receipt_number(value, label_pattern, number_pattern):
                 timeout=6, check=True, env={**os.environ, "OMP_THREAD_LIMIT": "1"},
             )
             transcript = result.stdout.decode("utf-8", errors="replace")
-            references = (binance_order_on_same_row(transcript) if enhance else
+            references = (receipt_number_on_same_row(transcript, row_label, number_pattern) if use_positions else
                           receipt_numbers(transcript, label_pattern, number_pattern))
             if len(references) == 1:
                 return references.pop()
