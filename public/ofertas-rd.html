@@ -530,6 +530,29 @@ confirmarJugador.addEventListener('change', () => {
   }
 })
 
+async function leerComprobanteEnServidor(archivo, medio) {
+  // El lector de Recargas SNK admite archivos de hasta 5 MB.
+  if (archivo.size > 5 * 1024 * 1024) return ''
+  const image = await new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result).split(',')[1])
+    reader.onerror = () => reject(new Error('No se pudo abrir la captura'))
+    reader.readAsDataURL(archivo)
+  })
+  const binance = medio === 'binance'
+  const response = await fetch(binance ? '/api/leer-orden-binance' : '/api/leer-referencia', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ image }),
+    signal: AbortSignal.timeout(29_000),
+  })
+  if (!response.ok) return ''
+  const data = await response.json()
+  const numero = binance ? data.orden : data.referencia
+  const formato = binance ? /^[0-9]{10,30}$/ : /^[0-9]{4,24}$/
+  return typeof numero === 'string' && formato.test(numero) ? numero : ''
+}
+
 captura.addEventListener('change', async () => {
   const turno = ++revisionCaptura
   quitarVistaCaptura()
@@ -552,12 +575,13 @@ captura.addEventListener('change', async () => {
   enviar.disabled = true
   lectura.textContent = 'Leyendo el comprobante…'
   try {
-    await cargarOCR()
+    let encontrada = await leerComprobanteEnServidor(archivo, medio).catch(() => '')
     if (!vigente()) return
-    let encontrada = ''
-    if (medio === 'binance') {
+    if (!encontrada) await cargarOCR()
+    if (!vigente()) return
+    if (!encontrada && medio === 'binance') {
       encontrada = await reconocerId(archivo, vigente)
-    } else {
+    } else if (!encontrada) {
       const worker = await window.Tesseract.createWorker('eng')
       try {
         for (const modo of ['6', '11']) {
@@ -577,7 +601,7 @@ captura.addEventListener('change', async () => {
     if (!vigente()) return
     if (encontrada && !referencia.value) referencia.value = encontrada
     lectura.textContent = encontrada
-      ? 'Compara el número con tu captura antes de continuar.'
+      ? 'Número leído. Confirma que coincida con tu comprobante.'
       : 'Escribe manualmente el número que aparece en tu captura.'
   } catch {
     if (vigente()) lectura.textContent = 'Escribe manualmente el número que aparece en tu captura.'
