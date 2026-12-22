@@ -37,15 +37,15 @@ FREE_FIRE_LOG = logging.getLogger("snk.free_fire")
 OCR_WORKER = BoundedSemaphore(1)
 OCR_PENDING = BoundedSemaphore(2)
 REFERENCE_LABEL = re.compile(
-    r"^\W*(?:(?:n[uú]mero|n[°ºo]\.?)\s*(?:de\s+)?)?referencia\b[. :#|—-]*",
+    r"^\W*(?:(?:n[uú]mero|nro\.?|núm\.?|n[°ºo]\.?)\s*(?:de\s+)?)?referencia\b[. :#|—-]*",
     re.IGNORECASE,
 )
 PAYMENT_ROW_LABEL = re.compile(
-    REFERENCE_LABEL.pattern + r"|^\W*(?:(?:n[uú]mero|n[°ºo]\.?)\s*(?:de\s+)?)?operaci[oó]n\b[. :#|—-]*",
+    REFERENCE_LABEL.pattern + r"|^\W*(?:(?:n[uú]mero|nro\.?|núm\.?|n[°ºo]\.?)\s*(?:de\s+)?)?operaci[oó]n\b[. :#|—-]*",
     re.IGNORECASE,
 )
 ORDER_ID_LABEL = re.compile(
-    r"^\W*(?:(?:[il]d|n[uú]mero|n[.°ºo]+|n\.2)\s*(?:de\s+)?(?:la\s+)?(?:orden|pedido)"
+    r"^\W*(?:(?:[il]d|n[uú]mero|nro\.?|núm\.?|n[.°ºo]+|n\.2)\s*(?:de\s+)?(?:la\s+)?(?:orden|pedido)"
     r"|order\s+(?:id|number|no\.?))\b[. :#|—-]*",
     re.IGNORECASE,
 )
@@ -120,7 +120,7 @@ class Error(Exception):
 
 
 DEFAULT_CSP = "default-src 'self'; connect-src 'self' https://verificar-freefire.recargassnk.workers.dev; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' blob:"
-RD_CSP = "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' blob: data:; worker-src blob:; script-src 'self' 'sha256-EuuwJzhLY01Yi6C4zGU/39u6L79t8yFTNxjLr15Uc/M=' https://cdn.jsdelivr.net; style-src 'self' 'sha256-oL6JbUWKafPfUcxp0HdN5Qnx/n+69gxtBK0tsEUlpQI='; connect-src 'self' https://cdn.jsdelivr.net https://tessdata.projectnaptha.com"
+RD_CSP = "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' blob: data:; worker-src blob:; script-src 'self' 'sha256-7uYCY8QAcIjExTQYF8H79NZz3ZfcZzgTY5pHjd4TISw=' https://cdn.jsdelivr.net; style-src 'self' 'sha256-oL6JbUWKafPfUcxp0HdN5Qnx/n+69gxtBK0tsEUlpQI='; connect-src 'self' https://cdn.jsdelivr.net https://tessdata.projectnaptha.com"
 
 
 def respond(start, status, body, mime, extra=(), *, csp=DEFAULT_CSP):
