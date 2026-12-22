@@ -480,3 +480,20 @@ body[data-page="store"]::before{
     inset 12px 0 22px -12px color-mix(in srgb, var(--accent) 38%, transparent),
     inset -12px 0 22px -12px color-mix(in srgb, var(--accent) 38%, transparent);
 }
+
+/* Las portadas ocupan todo el marco de las tarjetas. */
+.category-grid .category-card[data-category]:not([data-category="ofertas-rd"])::before {
+  inset: 0;
+  width: 100%;
+  transform: none;
+  background-size: cover;
+  background-position: center;
+}
+.category-grid .category-card[data-category]:not([data-category="ofertas-rd"])::after {
+  background: linear-gradient(180deg, #09090c00 0%, #09090c16 35%, #09090cdb 72%, #09090cf7 100%);
+}
+.category-grid .category-card[data-category="streaming"]::before {
+  background-size: 100% auto;
+  background-position: center 20%;
+  background-color: #09090c;
+}
