@@ -21,7 +21,7 @@ from threading import BoundedSemaphore
 from PIL import Image, ImageOps, ImageStat, UnidentifiedImageError
 from socketserver import ThreadingMixIn
 from urllib.error import HTTPError
-from urllib.parse import urlencode, urlsplit, urlunsplit
+from urllib.parse import parse_qs, urlencode, urlsplit, urlunsplit
 from urllib.request import Request, urlopen
 from wsgiref.simple_server import WSGIServer, make_server
 
@@ -119,12 +119,16 @@ class Error(Exception):
         self.code = code
 
 
-def respond(start, status, body, mime, extra=()):
+DEFAULT_CSP = "default-src 'self'; connect-src 'self' https://verificar-freefire.recargassnk.workers.dev; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' blob:"
+RD_CSP = "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' blob: data:; worker-src blob:; script-src 'self' 'sha256-filO/CJ+tezzfnvdle2OsOH/pQo5rkfHQHS1ulGjDsY=' https://cdn.jsdelivr.net; style-src 'self' 'sha256-rESfqo4Pc5aeAKF7M3xX0lzB+V//WXlOVeYCeoAZz38='; connect-src 'self' https://cdn.jsdelivr.net https://tessdata.projectnaptha.com"
+
+
+def respond(start, status, body, mime, extra=(), *, csp=DEFAULT_CSP):
     start(status, [
         ("Content-Type", mime), ("Content-Length", str(len(body))),
         ("X-Content-Type-Options", "nosniff"), ("X-Frame-Options", "DENY"),
         ("Referrer-Policy", "no-referrer"),
-        ("Content-Security-Policy", "default-src 'self'; connect-src 'self' https://verificar-freefire.recargassnk.workers.dev; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' blob:"),
+        ("Content-Security-Policy", csp),
         ("Cache-Control", "no-store"), *extra,
     ])
     return [body]
@@ -448,10 +452,41 @@ def verify_free_fire(uid):
             "region": region.strip()[:12] if isinstance(region, str) else ""}
 
 
+def fetch_rd_offers(path, query, start):
+    uid = parse_qs(query).get("uid", [""])[0]
+    if not re.fullmatch(r"[0-9]{5,20}", uid):
+        raise Error("Escribe un ID de Free Fire válido, solo números.")
+    if path == "/api/free-fire/ofertas-rd":
+        endpoint = "https://verificar-ofertas-ff-rd.yordinrecarga.workers.dev/ofertas"
+        params = {"uid": uid}
+    else:
+        endpoint = "https://verificar-freefire.yordinrecarga.workers.dev/"
+        params = {"uid": uid, "region": "us"}
+
+    if not FREE_FIRE_LOOKUP.acquire(blocking=False):
+        raise Error("Hay muchas consultas.", "429 Too Many Requests")
+    try:
+        request = Request(endpoint + "?" + urlencode(params), headers={"Accept": "application/json"})
+        with urlopen(request, timeout=12) as response:
+            payload = json.loads(response.read(65_536))
+        return output(start, payload)
+    except HTTPError as error:
+        with error:
+            status = "429 Too Many Requests" if error.code == 429 else "502 Bad Gateway"
+            raise Error("La consulta no está disponible.", status) from error
+    except (OSError, ValueError) as error:
+        raise Error("La consulta no está disponible.", "502 Bad Gateway") from error
+    finally:
+        FREE_FIRE_LOOKUP.release()
+
+
 def route(env, start):
     path, method = env["PATH_INFO"], env["REQUEST_METHOD"]
     static = {"/": ("index.html", "text/html"), "/admin": ("admin.html", "text/html"),
               "/style.css": ("style.css", "text/css"), "/app.js": ("app.js", "text/javascript")}
+    static["/ofertas-rd"] = ("ofertas-rd.html", "text/html")
+    if method == "GET" and path in ("/api/free-fire/ofertas-rd", "/api/free-fire/ofertas-cuenta"):
+        return fetch_rd_offers(path, env.get("QUERY_STRING", ""), start)
     if method == "POST" and path == "/api/free-fire/verificar-id":
         return output(start, verify_free_fire(request_json(env).get("uid")))
     if method == "POST" and path == "/api/leer-referencia":
@@ -491,8 +526,13 @@ def route(env, start):
         return respond(start, "200 OK", asset.read_bytes(), "image/webp")
     if method == "GET" and path in static:
         filename, mime = static[path]
-        return respond(start, "200 OK", (ROOT / "public" / filename).read_bytes(), mime + "; charset=utf-8")
+        csp = RD_CSP if path == "/ofertas-rd" else DEFAULT_CSP
+        return respond(start, "200 OK", (ROOT / "public" / filename).read_bytes(),
+                       mime + "; charset=utf-8", csp=csp)
     with database() as db:
+        if method == "GET" and path == "/api/free-fire/ofertas-config":
+            whatsapp = db.execute("SELECT whatsapp FROM settings WHERE id=1").fetchone()[0]
+            return output(start, {"whatsapp": whatsapp})
         if method == "GET" and path == "/api/catalog":
             return output(start, catalog(db, False))
         if method == "POST" and path == "/api/admin/login":
