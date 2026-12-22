@@ -459,3 +459,24 @@ body[data-page="store"]::before{
   margin-top: 8px;
   background: transparent;
 }
+
+/* Borde y relleno para las tarjetas del catálogo principal. */
+.category-grid .category-card {
+  border-color: #a83e54;
+  box-shadow: 0 0 0 1px #260b13, 0 8px 22px #08040780;
+}
+.category-grid .category-card:hover,
+.category-grid .category-card:focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px #260b13, 0 8px 22px #08040780,
+    0 0 16px color-mix(in srgb, var(--accent) 27%, transparent);
+}
+.category-grid .category-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.category-grid .category-card::after {
+  box-shadow: inset 1px 0 0 #e873884a, inset -1px 0 0 #e8738833,
+    inset 12px 0 22px -12px color-mix(in srgb, var(--accent) 38%, transparent),
+    inset -12px 0 22px -12px color-mix(in srgb, var(--accent) 38%, transparent);
+}
