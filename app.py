@@ -295,6 +295,17 @@ def read_receipt_number(value, label_pattern, number_pattern):
         OCR_PENDING.release()
 
 
+def bdv_receipt_operations(transcript):
+    if not re.search(r"pago\s*m[oóé]vil\s*bdv\b", transcript, re.IGNORECASE):
+        return set()
+    # Tesseract puede leer el acento como «é» y el icono de copiar como «[Ux».
+    return set(re.findall(
+        r"^\s*operaci[oóé]n\s*[:#]\s*([0-9]{12})(?![0-9])"
+        r"(?:[ \t]*(?:[\[\]{|▢□].*|copiar|copy))?[ \t]*$",
+        transcript, re.IGNORECASE | re.MULTILINE,
+    ))
+
+
 def process_receipt_number(value, label_pattern, number_pattern):
     data, _ = decode_image(value)
     try:
@@ -341,6 +352,12 @@ def process_receipt_number(value, label_pattern, number_pattern):
             except subprocess.TimeoutExpired:
                 continue
             transcript = result.stdout.decode("utf-8", errors="replace")
+            if label_pattern is REFERENCE_LABEL and not use_positions:
+                operations = bdv_receipt_operations(transcript)
+                if len(operations) == 1:
+                    return operations.pop()
+                if len(operations) > 1:
+                    break
             references = (receipt_number_on_same_row(transcript, row_label, number_pattern) if use_positions else
                           receipt_numbers(transcript, label_pattern, number_pattern))
             if len(references) == 1:
