@@ -466,7 +466,10 @@ def fetch_rd_offers(path, query, start):
     if not FREE_FIRE_LOOKUP.acquire(blocking=False):
         raise Error("Hay muchas consultas.", "429 Too Many Requests")
     try:
-        request = Request(endpoint + "?" + urlencode(params), headers={"Accept": "application/json"})
+        request = Request(
+            endpoint + "?" + urlencode(params),
+            headers={"Accept": "application/json", "User-Agent": "RecargasSNK-Render/1.0"},
+        )
         with urlopen(request, timeout=12) as response:
             payload = json.loads(response.read(65_536))
         return output(start, payload)
