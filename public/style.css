@@ -506,3 +506,11 @@ body[data-page="store"]::before{
 .category-grid .category-card[data-category] .category-icon {
   display: none;
 }
+
+.category-grid .category-card[data-category="ofertas-rd"]::before {
+  width: min(100%, clamp(88px, 9vw, 112px));
+  aspect-ratio: 1;
+  height: auto;
+  background-size: cover;
+  background-position: 86% center;
+}
