@@ -694,10 +694,7 @@ const disponibles = new Map()
 for (const { diamonds, bonus } of data.offers) {
 const venta = ventas.get(diamonds)
 if (!venta || !Number.isSafeInteger(bonus) || bonus < venta.bonus) continue
-const anterior = disponibles.get(diamonds)
-if (!anterior || bonus > anterior.bonus) {
-  disponibles.set(diamonds, { ...venta, diamonds, bonus })
-}
+disponibles.set(diamonds, { ...venta, diamonds })
 }
 const config = await fetch('/api/free-fire/ofertas-config', { signal: AbortSignal.timeout(6000) })
 if (!config.ok) throw new Error('Configuración de pago no disponible')
