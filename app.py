@@ -472,9 +472,12 @@ def fetch_rd_offers(path, query, start):
         return output(start, payload)
     except HTTPError as error:
         with error:
+            FREE_FIRE_LOG.warning("Ofertas RD: ruta=%s upstream_http=%s", path, error.code)
             status = "429 Too Many Requests" if error.code == 429 else "502 Bad Gateway"
             raise Error("La consulta no está disponible.", status) from error
     except (OSError, ValueError) as error:
+        cause = getattr(error, "reason", error)
+        FREE_FIRE_LOG.warning("Ofertas RD: ruta=%s causa=%s", path, type(cause).__name__)
         raise Error("La consulta no está disponible.", "502 Bad Gateway") from error
     finally:
         FREE_FIRE_LOOKUP.release()
