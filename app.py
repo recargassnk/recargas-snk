@@ -457,7 +457,7 @@ def fetch_rd_offers(path, query, start):
     if not re.fullmatch(r"[0-9]{5,20}", uid):
         raise Error("Escribe un ID de Free Fire válido, solo números.")
     if path == "/api/free-fire/ofertas-rd":
-        endpoint = "https://verificar-ofertas-ff-rd.yordinrecarga.workers.dev/ofertas"
+        endpoint = "https://verificar-ofertas-ff-rd.recargassnk.workers.dev/ofertas"
         params = {"uid": uid}
     else:
         endpoint = "https://verificar-freefire.yordinrecarga.workers.dev/"
