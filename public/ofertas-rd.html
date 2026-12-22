@@ -332,7 +332,6 @@ const lectura = document.querySelector('#lectura-rd')
 const etiquetaReferencia = document.querySelector('#etiqueta-referencia')
 const enviar = document.querySelector('.enviar-whatsapp')
 let revisionCaptura = 0
-let cargaOCR
 let ultimaCuenta = null
 let consultaCuenta = null
 
@@ -359,149 +358,6 @@ async function verificarCuentaRD(uid) {
     if (consultaCuenta === consulta) consultaCuenta = null
   }
 }
-
-function cargarOCR() {
-  if (window.Tesseract) return Promise.resolve()
-  if (!cargaOCR) {
-    cargaOCR = new Promise((resolve, reject) => {
-      const script = document.createElement('script')
-      script.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'
-      script.onload = resolve
-      script.onerror = reject
-      document.head.append(script)
-    }).catch(error => {
-      cargaOCR = null
-      throw error
-    })
-  }
-  return cargaOCR
-}
-
-function extraer(texto) {
-  const limpio = String(texto || "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "");
-  const filas = limpio.split(/\r?\n/).map((fila) => fila.trim()).filter(Boolean);
-  const bdv = /pago\s*movil\s*bdv/i.test(limpio) ||
-    (/banco\s+de\s+venezuela/i.test(limpio) &&
-     /^identificaci[oe]n\s*:/im.test(limpio) &&
-     /^origen\s*:\s*0102\*+/im.test(limpio));
-  const etiqueta = /\b(?:referen[cs]ia|ref\.?|operaci[oe0]n|transacci[oe0]n|confirmaci[oe0]n|comprobante|control|trazabilidad)\b/gi;
-  const prefijo = /(?:n(?:umero|ro|um|o)\.?|n[°º]|id|cod(?:igo)?\.?)\s*(?:de\s+(?:la\s+)?|del\s+)?$/i;
-  const otroCampo = /\b(?:fecha|hora|monto|importe|saldo|cedula|identificacion|telefono|celular|origen|destino|cuenta|beneficiario|concepto|banco|rif|total|documento)\b/i;
-  const candidatas = new Map();
-
-  function leerNumero(fila, longitudBDV) {
-    const valor = fila.trim().replace(/^[\s:;#=–—-]+/, "");
-    // Un carácter aislado tras el número puede ser el icono de copiar.
-    const operacionBDV = longitudBDV &&
-      /^([0-9]{12})(?:\s*[□▢|\[\]⧉]{1,3})?$/u.exec(valor);
-    if (operacionBDV) return operacionBDV[1];
-    const partes = /^(\d+(?:[ \t-]+\d{2,})*)(?:\s+(?:\d|[^\s\d]|[^\s\d][^\s]|\d[^\s\d]))?\s*$/u.exec(valor);
-    if (!partes) return "";
-    const digitos = partes[1].replace(/\D/g, "");
-    if (longitudBDV && digitos.length !== 12) return "";
-    return /^\d{4,40}$/.test(digitos) ? digitos : "";
-  }
-
-  for (let i = 0; i < filas.length; i++) {
-    for (const campo of filas[i].matchAll(etiqueta)) {
-      const antes = filas[i].slice(0, campo.index);
-      if (antes.trim() && !prefijo.test(antes)) continue;
-      const nombre = campo[0].toLowerCase();
-      const explicita = /^ref/.test(nombre);
-      const resto = filas[i]
-        .slice(campo.index + campo[0].length)
-        .replace(/^\s*(?:(?:del?\s+)?pago\s*movil|(?:de\s+la\s+)?(?:transferencia|transacci[oe0]n|operaci[oe0]n)|bancaria)\b/i, "");
-      if (otroCampo.test(resto)) continue;
-      const longitudBDV = bdv && /^operaci/.test(nombre);
-      let numero = leerNumero(resto, longitudBDV);
-
-      // Un título como «Comprobante de operación» no es una etiqueta de valor.
-      if (!numero && /^[\s:;#=–—-]*$/.test(resto) &&
-          (explicita || !/^(?:comprobante|control)$/.test(nombre) || prefijo.test(antes))) {
-        const siguiente = filas[i + 1] || "";
-        const valor = /^[\[\]□▢|]{1,2}$/.test(siguiente)
-          ? filas[i + 2] || ""
-          : siguiente;
-        numero = leerNumero(valor, longitudBDV);
-      }
-      if (!numero) continue;
-      const prioridad = explicita ? 3 : /^operaci|^transacci/.test(nombre) ? 2 : 1;
-      candidatas.set(numero, Math.max(candidatas.get(numero) || 0, prioridad));
-    }
-  }
-  return candidatas;
-}
-
-function extraerId(texto, tsv = "") {
-  const etiqueta = /\b(?:(?:[il1]d\.?|[il1]d:)\s*(?:de[l]?\s+)?(?:(?:la|el)\s+)?(?:orden|pedido)|(?:order|orden|pedido)\s+[il1]d|order\s+(?:number|no))\b/i;
-  // El icono de copiar puede aparecer en el OCR como un cuadrado o corchete.
-  const soloId = /^[:.#\s–-]*([0-9](?:[ \t]*[0-9]){6,39})\s*[□▢\[\]()|]*\s*$/;
-  const ids = new Set();
-  const guardar = (texto) => {
-    const valor = texto.match(soloId);
-    if (valor) ids.add(valor[1].replace(/\s/g, ""));
-  };
-
-  const lineas = texto.split(/\r?\n/).map((linea) => linea.trim()).filter(Boolean);
-  lineas.forEach((linea, indice) => {
-    const coincidencia = etiqueta.exec(linea);
-    if (!coincidencia) return;
-    const resto = linea.slice(coincidencia.index + coincidencia[0].length);
-    guardar(/^[:.#\s–-]*$/.test(resto) ? lineas[indice + 1] || "" : resto);
-  });
-  if (ids.size) return ids.size === 1 ? ids.values().next().value : "";
-
-  // El OCR puede separar la etiqueta y el ID en dos bloques de la misma fila.
-  const palabras = [];
-  const filas = new Map();
-  for (const registro of tsv.split("\n")) {
-    const [nivel, pagina, bloque, parrafo, fila, , x, y, ancho, alto, confianza, valor] = registro.split("\t");
-    if (nivel !== "5" || !valor?.trim()) continue;
-    const palabra = {
-      x: Number(x), y: Number(y), ancho: Number(ancho), alto: Number(alto),
-      confianza: Number(confianza), valor: valor.trim(),
-    };
-    palabras.push(palabra);
-    const clave = [pagina, bloque, parrafo, fila].join(":");
-    if (!filas.has(clave)) filas.set(clave, []);
-    filas.get(clave).push(palabra);
-  }
-  for (const fila of filas.values()) {
-    if (!etiqueta.test(fila.map(({ valor }) => valor).join(" "))) continue;
-    const limite = Math.max(...fila.map(({ x, ancho }) => x + ancho));
-    const superior = Math.min(...fila.map(({ y }) => y));
-    const inferior = Math.max(...fila.map(({ y, alto }) => y + alto));
-    for (const palabra of palabras) {
-      const centro = palabra.y + palabra.alto / 2;
-      if (palabra.x >= limite && centro >= superior && centro <= inferior &&
-          palabra.confianza >= 60 && /^\d{10,40}$/.test(palabra.valor)) {
-        guardar(palabra.valor);
-      }
-    }
-  }
-  return ids.size === 1 ? ids.values().next().value : "";
-}
-
-async function reconocerId(archivo, vigente) {
-  const worker = await window.Tesseract.createWorker("eng", 1, {
-    langPath: "https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng@1.0.0/4.0.0_best_int",
-  });
-  try {
-    for (const modo of ["6", "11", "3"]) {
-      if (!vigente()) return "";
-      await worker.setParameters({ tessedit_pageseg_mode: modo });
-      const { data } = await worker.recognize(archivo, {}, { text: true, tsv: true });
-      const id = extraerId(data.text, data.tsv || "");
-      if (id) return id;
-    }
-    return "";
-  } finally {
-    await worker.terminate();
-  }
-}
-
 
 function quitarVistaCaptura() {
   capturaVista.hidden = true
@@ -544,7 +400,7 @@ async function leerComprobanteEnServidor(archivo, medio) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ image }),
-    signal: AbortSignal.timeout(29_000),
+    signal: AbortSignal.timeout(13_000),
   })
   if (!response.ok) return ''
   const data = await response.json()
@@ -572,42 +428,23 @@ captura.addEventListener('change', async () => {
   capturaURL = URL.createObjectURL(archivo)
   capturaVista.src = capturaURL
   capturaVista.hidden = false
-  enviar.disabled = true
-  lectura.textContent = 'Leyendo el comprobante…'
-  try {
-    let encontrada = await leerComprobanteEnServidor(archivo, medio).catch(() => '')
-    if (!vigente()) return
-    if (!encontrada) await cargarOCR()
-    if (!vigente()) return
-    if (!encontrada && medio === 'binance') {
-      encontrada = await reconocerId(archivo, vigente)
-    } else if (!encontrada) {
-      const worker = await window.Tesseract.createWorker('eng')
-      try {
-        for (const modo of ['6', '11']) {
-          if (!vigente()) return
-          await worker.setParameters({ tessedit_pageseg_mode: modo })
-          const { data } = await worker.recognize(archivo)
-          const candidatas = [...extraer(data.text)].sort((a, b) => b[1] - a[1])
-          if (candidatas.length && candidatas[0][1] !== candidatas[1]?.[1]) {
-            encontrada = candidatas[0][0]
-            break
-          }
-        }
-      } finally {
-        await worker.terminate()
-      }
-    }
-    if (!vigente()) return
-    if (encontrada && !referencia.value) referencia.value = encontrada
-    lectura.textContent = encontrada
-      ? 'Número leído. Confirma que coincida con tu comprobante.'
-      : 'Escribe manualmente el número que aparece en tu captura.'
-  } catch {
-    if (vigente()) lectura.textContent = 'Escribe manualmente el número que aparece en tu captura.'
-  } finally {
-    if (vigente()) enviar.disabled = false
+  const nombreCampo = medio === 'binance' ? 'el ID de orden de Binance Pay' : 'la referencia bancaria'
+  const ayudaManual = 'Escribe ' + nombreCampo + ' tal como aparece en el comprobante.'
+  if (archivo.size > 5 * 1024 * 1024) {
+    lectura.textContent = 'La lectura automática admite hasta 5 MB. ' + ayudaManual
+    return
   }
+  lectura.textContent = 'Leyendo el comprobante… También puedes escribir el número.'
+  const encontrada = await leerComprobanteEnServidor(archivo, medio).catch(() => '')
+  if (!vigente()) return
+  if (referencia.value) {
+    lectura.textContent = 'Revisa el número ingresado antes de continuar.'
+    return
+  }
+  if (encontrada) referencia.value = encontrada
+  lectura.textContent = encontrada
+    ? 'Número leído. Confirma que coincida con tu comprobante.'
+    : 'No pude ubicar un número claro. ' + ayudaManual
 })
 const ventas = new Map([
   [100, { bonus: 10, precio: 0.69, bs: 788.90 }],
