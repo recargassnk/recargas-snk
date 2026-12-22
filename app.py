@@ -120,7 +120,7 @@ class Error(Exception):
 
 
 DEFAULT_CSP = "default-src 'self'; connect-src 'self' https://verificar-freefire.recargassnk.workers.dev; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' blob:"
-RD_CSP = "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' blob: data:; worker-src blob:; script-src 'self' 'sha256-1MRc7MtytSHs+bFzP8j/6tKzkKzlbqymv17XNttfiMs=' https://cdn.jsdelivr.net; style-src 'self' 'sha256-rESfqo4Pc5aeAKF7M3xX0lzB+V//WXlOVeYCeoAZz38='; connect-src 'self' https://cdn.jsdelivr.net https://tessdata.projectnaptha.com"
+RD_CSP = "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' blob: data:; worker-src blob:; script-src 'self' 'sha256-EuuwJzhLY01Yi6C4zGU/39u6L79t8yFTNxjLr15Uc/M=' https://cdn.jsdelivr.net; style-src 'self' 'sha256-oL6JbUWKafPfUcxp0HdN5Qnx/n+69gxtBK0tsEUlpQI='; connect-src 'self' https://cdn.jsdelivr.net https://tessdata.projectnaptha.com"
 
 
 def respond(start, status, body, mime, extra=(), *, csp=DEFAULT_CSP):
