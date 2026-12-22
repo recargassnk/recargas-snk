@@ -113,7 +113,16 @@ dialog::backdrop{background:#000b}
 .category-card[data-category="robux"]{--cover-image:url("/portadas/robux.webp")}
 .category-card[data-category="streaming"]{--cover-image:url("/portadas/streaming.webp")}
 .category-card[data-category="ofertas-rd"]{--cover-image:url("/portadas/ofertas-rd.webp")}
-.category-card[data-category="ofertas-rd"]::before{background-size:cover;background-position:72% center;border-radius:8px}
+.category-card[data-category="ofertas-rd"]::before{
+  inset:0;
+  width:100%;
+  transform:none;
+  background-size:cover;
+  background-position:76% center;
+}
+.category-card[data-category="ofertas-rd"]::after{
+  background:linear-gradient(180deg,#12091408 0%,#12091438 32%,#120914de 68%,#09090cf7 100%);
+}
 .category-card[data-category="ofertas-rd"] .category-icon,
 .category-card[data-category="free-fire"] .category-icon,
 .category-card[data-category="blood-strike"] .category-icon,
