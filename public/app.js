@@ -216,9 +216,12 @@ async function store() {
     const groups = sections.concat(extraGames.map((game, index) => ({
       id: "otros-" + index, name: game, detail: "Ver paquetes", icon: "＋", games: [game],
     })));
-    categories.replaceChildren(...groups.map((group) => {
+    const offers = { id: "ofertas-rd", name: "Oferta de diamantes por ID",
+      detail: "Free Fire · Verifica tu ID", icon: "💎", href: "/ofertas-rd" };
+    const catalogCards = groups.flatMap((group) => group.id === "free-fire" ? [group, offers] : [group]);
+    categories.replaceChildren(...catalogCards.map((group) => {
       const card = element("a", "", "category-card");
-      card.href = "#catalogo/" + group.id;
+      card.href = group.href || "#catalogo/" + group.id;
       card.dataset.category = group.id;
       const icon = element("span", group.icon, "category-icon");
       const arrow = element("span", "↗", "category-arrow");
