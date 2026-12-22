@@ -296,14 +296,26 @@ def read_receipt_number(value, label_pattern, number_pattern):
 
 
 def bdv_receipt_operations(transcript):
-    if not re.search(r"pago\s*m[oóé]vil\s*bdv\b", transcript, re.IGNORECASE):
+    if not re.search(r"pago\s*m[oóée]vil\s*bdv\b", transcript, re.IGNORECASE):
         return set()
-    # Tesseract puede leer el acento como «é» y el icono de copiar como «[Ux».
-    return set(re.findall(
-        r"^\s*operaci[oóé]n\s*[:#]\s*([0-9]{12})(?![0-9])"
-        r"(?:[ \t]*(?:[\[\]{|▢□].*|copiar|copy))?[ \t]*$",
-        transcript, re.IGNORECASE | re.MULTILINE,
-    ))
+    # En el modo disperso, la etiqueta y los dígitos pueden quedar en líneas separadas.
+    lines = [line.strip() for line in transcript.splitlines() if line.strip()]
+    numbers = set()
+    for index, line in enumerate(lines):
+        label = re.match(r"operaci[oóée]n\s*[:#]\s*", line, re.IGNORECASE)
+        if not label:
+            continue
+        tail = line[label.end():]
+        if not tail and index + 1 < len(lines):
+            tail = lines[index + 1]
+        # El icono de copiar puede convertirse en uno o varios caracteres de OCR.
+        match = re.fullmatch(
+            r"([0-9]{12})(?:\s*(?:[\[\]{|'\"(▢□]\S{0,3}|copiar|copy))?",
+            tail, re.IGNORECASE,
+        )
+        if match:
+            numbers.add(match[1])
+    return numbers
 
 
 def process_receipt_number(value, label_pattern, number_pattern):
@@ -319,10 +331,13 @@ def process_receipt_number(value, label_pattern, number_pattern):
         except (UnidentifiedImageError, Image.DecompressionBombError, OSError, ValueError) as error:
             raise Error("No se pudo abrir el capture. Prueba con otra imagen.") from error
 
-        passes = [(image, "6", False, False)]
+        dark_mobile = label_pattern is REFERENCE_LABEL and ImageStat.Stat(image).median[0] < 100
+        passes = [(image, "6", dark_mobile, False)]
         if image.height >= image.width * 1.5:
             # Reduce el espacio vacío inferior en capturas verticales.
             upper = image.crop((0, 0, image.width, round(image.height * .68)))
+            if label_pattern is REFERENCE_LABEL:
+                passes.append((upper, "11", True, False))
             passes.append((upper, "11", True, True))
         passes.append((image, "11", True, True))
         row_label = PAYMENT_ROW_LABEL if label_pattern is REFERENCE_LABEL else label_pattern
