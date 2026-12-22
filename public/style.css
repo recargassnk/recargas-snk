@@ -481,19 +481,28 @@ body[data-page="store"]::before{
     inset -12px 0 22px -12px color-mix(in srgb, var(--accent) 38%, transparent);
 }
 
-/* Las portadas ocupan todo el marco de las tarjetas. */
-.category-grid .category-card[data-category]:not([data-category="ofertas-rd"])::before {
-  inset: 0;
-  width: 100%;
+/* Imagen completa arriba y texto en su propio espacio. */
+.category-grid .category-card[data-category] {
+  justify-content: flex-start;
+  padding: 12px clamp(12px, 1.4vw, 20px) 16px;
+}
+.category-grid .category-card[data-category]::before {
+  position: static;
+  z-index: auto;
+  display: block;
+  flex: none;
+  align-self: center;
+  width: min(100%, 144px);
+  height: clamp(88px, 9vw, 112px);
+  margin-bottom: 7px;
   transform: none;
-  background-size: cover;
+  border-radius: 8px;
+  background-size: contain;
   background-position: center;
 }
-.category-grid .category-card[data-category]:not([data-category="ofertas-rd"])::after {
-  background: linear-gradient(180deg, #09090c00 0%, #09090c16 35%, #09090cdb 72%, #09090cf7 100%);
+.category-grid .category-card[data-category]::after {
+  background: none;
 }
-.category-grid .category-card[data-category="streaming"]::before {
-  background-size: 100% auto;
-  background-position: center 20%;
-  background-color: #09090c;
+.category-grid .category-card[data-category] .category-icon {
+  display: none;
 }
