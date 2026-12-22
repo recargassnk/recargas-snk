@@ -693,7 +693,11 @@ if (data.uid !== uid || !Array.isArray(data.offers)) throw new Error()
 const disponibles = new Map()
 for (const { diamonds, bonus } of data.offers) {
 const venta = ventas.get(diamonds)
-if (venta?.bonus === bonus) disponibles.set(diamonds + bonus, { ...venta, diamonds })
+if (!venta || !Number.isSafeInteger(bonus) || bonus < venta.bonus) continue
+const anterior = disponibles.get(diamonds)
+if (!anterior || bonus > anterior.bonus) {
+  disponibles.set(diamonds, { ...venta, diamonds, bonus })
+}
 }
 const config = await fetch('/api/free-fire/ofertas-config', { signal: AbortSignal.timeout(6000) })
 if (!config.ok) throw new Error('Configuración de pago no disponible')
@@ -708,7 +712,8 @@ mostrarEstado('vacio', 'Este ID no tiene ofertas disponibles por el momento. Pue
 return
 }
 mostrarEstado('listo', 'Ofertas disponibles para este ID. Selecciona un paquete.')
-for (const [total, { precio, bs, diamonds, bonus }] of [...disponibles].sort((a, b) => a[0] - b[0])) {
+for (const { precio, bs, diamonds, bonus } of [...disponibles.values()].sort((a, b) => a.diamonds - b.diamonds)) {
+const total = diamonds + bonus
 const item = document.createElement('li')
 const titulo = document.createElement('div')
 const unidad = document.createElement('span')
