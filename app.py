@@ -120,7 +120,7 @@ class Error(Exception):
 
 
 DEFAULT_CSP = "default-src 'self'; connect-src 'self' https://verificar-freefire.recargassnk.workers.dev; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' blob:"
-RD_CSP = "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' blob: data:; worker-src blob:; script-src 'self' 'sha256-7uYCY8QAcIjExTQYF8H79NZz3ZfcZzgTY5pHjd4TISw=' https://cdn.jsdelivr.net; style-src 'self' 'sha256-oL6JbUWKafPfUcxp0HdN5Qnx/n+69gxtBK0tsEUlpQI='; connect-src 'self' https://cdn.jsdelivr.net https://tessdata.projectnaptha.com"
+RD_CSP = "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' blob: data:; worker-src blob:; script-src 'self' 'sha256-ZnlG8HhBPq8g2VlXQA1yhMcc9QBUkhhonrt/rrfLGB4=' https://cdn.jsdelivr.net; style-src 'self' 'sha256-oL6JbUWKafPfUcxp0HdN5Qnx/n+69gxtBK0tsEUlpQI='; connect-src 'self' https://cdn.jsdelivr.net https://tessdata.projectnaptha.com"
 
 
 def respond(start, status, body, mime, extra=(), *, csp=DEFAULT_CSP):
@@ -285,7 +285,7 @@ def read_receipt_number(value, label_pattern, number_pattern):
     if not OCR_PENDING.acquire(blocking=False):
         raise busy
     try:
-        if not OCR_WORKER.acquire(timeout=8):
+        if not OCR_WORKER.acquire(timeout=1):
             raise busy
         try:
             return process_receipt_number(value, label_pattern, number_pattern)
@@ -308,16 +308,18 @@ def process_receipt_number(value, label_pattern, number_pattern):
         except (UnidentifiedImageError, Image.DecompressionBombError, OSError, ValueError) as error:
             raise Error("No se pudo abrir el capture. Prueba con otra imagen.") from error
 
-        passes = [("6", False, False), ("11", False, False)]
-        if label_pattern is REFERENCE_LABEL:
-            passes.append(("11", False, True))
-        passes.append(("11", True, True))
+        passes = [(image, "6", False, False)]
+        if image.height >= image.width * 1.5:
+            # Reduce el espacio vacío inferior en capturas verticales.
+            upper = image.crop((0, 0, image.width, round(image.height * .68)))
+            passes.append((upper, "11", True, True))
+        passes.append((image, "11", True, True))
         row_label = PAYMENT_ROW_LABEL if label_pattern is REFERENCE_LABEL else label_pattern
-        for mode, enhance, use_positions in passes:
+        deadline = time.monotonic() + 9
+        for scan, mode, enhance, use_positions in passes:
             prepared = io.BytesIO()
-            scan = image
             if enhance:
-                scan = ImageOps.autocontrast(image, cutoff=1)
+                scan = ImageOps.autocontrast(scan, cutoff=1)
                 if ImageStat.Stat(scan).median[0] < 100:
                     scan = ImageOps.invert(scan)
                 if max(scan.size) < 1400:
@@ -327,11 +329,17 @@ def process_receipt_number(value, label_pattern, number_pattern):
             command = ["tesseract", "stdin", "stdout", "-l", "eng", "--psm", mode]
             if use_positions:
                 command.append("tsv")
-            result = subprocess.run(
-                command,
-                input=prepared.getvalue(), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                timeout=6, check=True, env={**os.environ, "OMP_THREAD_LIMIT": "1"},
-            )
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                break
+            try:
+                result = subprocess.run(
+                    command,
+                    input=prepared.getvalue(), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                    timeout=min(3.5, remaining), check=True, env={**os.environ, "OMP_THREAD_LIMIT": "1"},
+                )
+            except subprocess.TimeoutExpired:
+                continue
             transcript = result.stdout.decode("utf-8", errors="replace")
             references = (receipt_number_on_same_row(transcript, row_label, number_pattern) if use_positions else
                           receipt_numbers(transcript, label_pattern, number_pattern))
