@@ -52,14 +52,13 @@
         <div class="payment-heading">
           <div class="payment-bank">
             <span>Banco destino</span>
-            <strong>Banco Venezolano de Crédito</strong>
+            <strong id="payment-bank">Banco Nacional de Crédito (0191)</strong>
           </div>
-          <label>Cuenta destino
-            <select name="paymentAccount">
-              <option value="1" data-identity="V-32182959" data-phone="0412-7270559">Cuenta 1</option>
-              <option value="2" data-identity="V-18548131" data-phone="0426-9441956">Cuenta 2</option>
-            </select>
-          </label>
+        </div>
+        <div hidden>
+          <select name="paymentAccount" aria-label="Cuenta de Pago Móvil">
+            <option value="1" data-bank="Banco Nacional de Crédito (0191)" data-identity="V-32182959" data-phone="0412-7270559" selected>Banco Nacional de Crédito (0191)</option>
+          </select>
         </div>
         <div class="payment-data">
           <div><span>Cédula</span><strong id="payment-identity">V-32182959</strong>
